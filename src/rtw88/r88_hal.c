@@ -695,8 +695,12 @@ int hw_up(void)
    step(6);
    efuse_read();
    if (!g_cfgmac && (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2] | g_hw_mac[3] | g_hw_mac[4] | g_hw_mac[5])) {
-      fmemcpy((UCHAR FAR *)g_mymac, (UCHAR FAR *)g_hw_mac, 6);
-      ndis_set_mac(g_mymac);
+      /* Adopt the adapter's own address only if the stack has not bound yet; else the radio keeps the address the stack
+       * holds (g_mymac), or its frames would carry another source address than the one the access point knows. */
+      if (ndis_set_mac(g_hw_mac) == 0)
+         fmemcpy((UCHAR FAR *)g_mymac, (UCHAR FAR *)g_hw_mac, 6);
+      else
+         g_mac_late = 1;
    }
    if (g_rfe != 0 && g_rfe != 2 && g_rfe != 4 && g_rfe != 6)
       tstr("[r88: RFE type not supported by Linux either; default tables]");

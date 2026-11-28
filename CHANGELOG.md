@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.6 "dev" (2026-11-28)
+
+Fourth report from Dave McKenna (RTL8821CE, 0.0.5): the driver joins "mchome" on channel 36, completes the handshake
+(the event log shows msg1, msg2, msg3, msg4 and the keys within a second), receives over a thousand frames, and gets a DHCP
+lease after about three minutes - but cannot ping the router.
+
+* **Cause found: two different MAC addresses.** The NDIS table's default address is all zeros. When TCP/IP binds before the
+  firmware has been copied in (STARTUP.CMD order, no `NETADDRESS` in PROTOCOL.INI) it keeps that address, and the driver then
+  overwrote the radio's address with the card's real one (`MAC=D8:C0:A6:E7:6A:7F (adapter)`) - which the stack never learns.
+  The handshake worked because the supplicant builds its frames from the adapter's address; every frame from the IP
+  stack (ARP, DHCP, ICMP) went out with the stack's own source address, which the access point does not know.
+  Both drivers had it (the pattern came from the iwlwifi driver, whose install notes work around it with `IWLMAC.CMD`).
+* INIT now gives the stack a usable address when PROTOCOL.INI has none: locally administered (`02:xx:xx:xx:xx:xx`),
+  computed from the adapter's PCI identity and location, so it is the same at every boot.
+* `hw_up` adopts the adapter's own address only when the stack has not bound yet (the firmware arrived before NETBIND, or
+  `NETADDRESS` is set); otherwise the radio uses the address the stack holds. The status text says which:
+  `MAC=... (placeholder: the stack bound before the firmware)`. For the adapter's real address on the air, run
+  `RTWMAC.CMD` once (it writes `NETADDRESS`), or copy the firmware before NETBIND.
+
 ## 0.0.5 "dev" (2026-11-28)
 
 Third report from Dave McKenna (RTL8821CE, 0.0.4): the firmware is taken (`first=FE00 head=2188 kind=1`, 3 blocks),

@@ -228,6 +228,7 @@ static void rt_init(RP_INIT FAR *rp)
       return;
    }
    ndis_find_lan();
+   ndis_default_mac();                          /* only when PROTOCOL.INI has no NETADDRESS                     */
    tcom_always('I'); tcom_always('3');
    dd_step(6);
    if (STOP_HERE(6)) {

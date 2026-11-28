@@ -179,6 +179,40 @@ int ndis_set_mac(UCHAR *m)
    return 0;
 }
 
+/* The address the protocol stack gets when it binds before the adapter has told us its own (the firmware is copied in
+ * from STARTUP.CMD, which can be after NETBIND; the chip cannot be read at INIT). All zeros, the table's default, is not
+ * an address a station can use on the air. So INIT makes one up: locally administered (02:...), unicast, stable across
+ * boots because it is computed from the adapter's PCI identity and location. If the firmware arrives before the stack
+ * binds, hw_up replaces it with the adapter's own address; if PROTOCOL.INI has NETADDRESS, that one is used (RTWMAC.CMD
+ * writes it). Either way the radio uses the address the stack holds (g_mymac), so the two always agree. */
+UCHAR g_mac_late;                               /* 1 = the stack bound with the placeholder: the radio uses it   */
+
+void ndis_default_mac(void)
+{
+   USHORT h[3], i, k;
+   USHORT v[7];
+
+   if (g_cfgmac)
+      return;
+   v[0] = g_pci_ven; v[1] = g_pci_dev; v[2] = g_pci_subven; v[3] = g_pci_subdev;
+   v[4] = (USHORT)(g_pci_bdf ^ ((USHORT)g_pci_rev << 8));
+   v[5] = LO16(g_bar0); v[6] = (USHORT)(g_bar0 >> 16);
+   h[0] = 0x6A5B; h[1] = 0x2C71; h[2] = 0x93E5;
+   for (k = 0; k < 4; k++)                      /* a few rounds of rotate / xor: no multiply needed              */
+      for (i = 0; i < 7; i++) {
+         h[0] = (USHORT)(((h[0] << 5) | (h[0] >> 11)) ^ v[i] ^ h[2]);
+         h[1] = (USHORT)(((h[1] << 3) | (h[1] >> 13)) + v[(i + 3) % 7] + h[0]);
+         h[2] = (USHORT)(((h[2] << 7) | (h[2] >> 9)) ^ h[1] ^ (USHORT)(i + 1));
+      }
+   g_mymac[0] = 0x02;                           /* locally administered, unicast                                 */
+   g_mymac[1] = (UCHAR)(h[0] >> 8);
+   g_mymac[2] = (UCHAR)h[0];
+   g_mymac[3] = (UCHAR)(h[1] >> 8);
+   g_mymac[4] = (UCHAR)h[1];
+   g_mymac[5] = (UCHAR)h[2];
+   ndis_set_mac(g_mymac);
+}
+
 /* ---- receive ---------------------------------------------------------------------------------------- */
 static BYTE   g_indicate;
 static USHORT g_ind_off, g_ind_owner;

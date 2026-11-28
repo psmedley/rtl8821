@@ -62,8 +62,11 @@ used, as in the RTL8821AU / AE drivers).
    GenMAC, the RTL USB drivers, the other driver of this package, the iwlwifi or the QCA6174 driver line.
 3. `PROTOCOL.INI`: bind `RTL8821xx_NIF` as in `install\PROTOCOL.INI.AE.example` or `.CE.example` (MPTS can do it too, with the NIF).
 4. `STARTUP.CMD`: the `copy /b` line for your driver from `install\STARTUP.AE.CMD.example` or `STARTUP.CE.CMD.example` (the firmware, once per boot).
-5. Reboot. `copy \DEV\WRND32$ con` shows the state; `STATE=0064 READY` means the chip is up. Then `RTWMAC.CMD`
-   writes the adapter's MAC into `PROTOCOL.INI` (recommended: TCP/IP copies the address when it binds).
+5. Reboot. `copy \DEV\WRND32$ con` shows the state; `STATE=0064 READY` means the chip is up. The `MAC=` line says
+   which address is on the air: the adapter's own (`(adapter)`), the one from `PROTOCOL.INI` (`NETADDRESS`), or - when
+   TCP/IP bound before the firmware was copied in - a placeholder the driver made up at boot (`02:...`, the same at every
+   boot; it works, but it is not the card's own). To use the card's own address, run `RTWMAC.CMD` once (it writes
+   `NETADDRESS` into `PROTOCOL.INI`) and reboot, or make the firmware `copy` run before NETBIND.
 6. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
 
 Firmware, both Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under

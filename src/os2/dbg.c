@@ -313,7 +313,7 @@ static void build_status(void)
    ps("STATE="); ph(g_hw_state, 4); ps(g_hw_ready ? " READY" : (g_hw_failed ? " FAILED" : " DOWN")); nl();
    ps("MAC=");
    for (i = 0; i < 6; i++) { ph(g_mymac[i], 2); if (i < 5) ps(":"); }
-   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)" : " (adapter)"); ps(" HWMAC=");
+   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)" : (g_mac_late ? " (placeholder: the stack bound before the firmware)" : " (adapter)")); ps(" HWMAC=");
    for (i = 0; i < 6; i++) { ph(g_hw_mac[i], 2); if (i < 5) ps(":"); }
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 4); ps(" SPUR="); ph(g_irq_spurious, 4);
