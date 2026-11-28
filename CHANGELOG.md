@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.9 "dev" (2026-11-29)
+
+Both bands work (RTL8821CE, Dave McKenna, 0.0.6; the widget chose 2.4 GHz, 5 GHz was reached by another way): `wget` 3.07
+MB/s on channel 9 and 3.29 MB/s on channel 36 (HT20, one stream: the AP sent at MCS 7, 72 Mbit/s, so about 26 Mbit/s of the
+possible ~55 arrives). The same speed on both bands points away from the radio.
+
+* New status line `RXRATE`: the data frames from the AP by rate class (CCK, OFDM, MCS 0-3, 4-6, 7, 8+), the longest frame
+  and the chip's receive / transmit FIFO overflow counts. It shows whether the AP slows down (our acknowledgements not
+  heard) or the chip drops frames, against a limit in the host.
+
 ## 0.0.8 "dev" (2026-11-29)
 
 5 GHz joins. The driver already joined on 5 GHz (channel 36, handshake and keys complete, 0.0.5 report), but every later

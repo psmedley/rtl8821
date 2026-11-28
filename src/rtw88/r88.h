@@ -278,6 +278,7 @@ extern USHORT g_trx_on;
 extern USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
 extern ULONG  g_isr0, g_isr1;
 extern UCHAR  g_rx_rate;
+extern USHORT g_rx_hist[9], g_rx_fovw, g_tx_fovw, g_rx_max;
 USHORT r88_trx_state(USHORT what);
 
 /* ---- r88_sta.c -------------------------------------------------------------------------------------------- */

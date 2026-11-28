@@ -779,6 +779,10 @@ void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), voi
    ps(" masked="); ph(r88_trx_state(4), 1); ps(" svc="); ph(g_svc_runs, 4); ps(" isr0/1="); ph(g_isr0, 8); ps("/"); ph(g_isr1, 8); nl();
    ps("RX frames="); ph(g_rx_frames, 4); ps(" crc="); ph(g_rx_crc, 4); ps(" c2h="); ph(g_rx_c2h, 4); ps(" big="); ph(g_rx_big, 4);
    ps(" rdu="); ph(g_rx_rdu, 4); ps(" rate="); ph(g_rx_rate, 2); nl();
+   ps("RXRATE cck="); ph(g_rx_hist[0], 4); ps(" 6/9="); ph(g_rx_hist[1], 4); ps(" 12/18="); ph(g_rx_hist[2], 4);
+   ps(" 24/36="); ph(g_rx_hist[3], 4); ps(" 48/54="); ph(g_rx_hist[4], 4); ps(" mcs0-3="); ph(g_rx_hist[5], 4);
+   ps(" mcs4-6="); ph(g_rx_hist[6], 4); ps(" mcs7="); ph(g_rx_hist[7], 4); ps(" mcs8+="); ph(g_rx_hist[8], 4);
+   ps(" longest="); ph(g_rx_max, 4); ps(" rxfifo-overflow="); ph(g_rx_fovw, 4); ps(" txfifo-overflow="); ph(g_tx_fovw, 4); nl();
    ps("TX be="); ph(g_tx_ok[0], 4); ps(" mgmt="); ph(g_tx_ok[1], 4); ps(" h2c="); ph(g_tx_ok[2], 4);
    ps(" full be/mgmt/h2c="); ph(g_tx_full[0], 4); ps("/"); ph(g_tx_full[1], 4); ps("/"); ph(g_tx_full[2], 4);
    ps(" rate="); ph(g_txrate_auto ? 0xFF : g_txrate, 2); ps(" ctl="); ph(g_ctlrate, 2);

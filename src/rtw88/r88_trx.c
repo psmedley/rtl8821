@@ -31,6 +31,8 @@ USHORT g_trx_on;
 USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
 ULONG  g_isr0, g_isr1;
 UCHAR  g_rx_rate;
+USHORT g_rx_hist[9];                             /* data frames from the AP by rate class, see r88_hal.c hw_status    */
+USHORT g_rx_fovw, g_tx_fovw, g_rx_max;           /* chip FIFO overflows (receive / transmit), longest frame           */
 
 typedef struct {
    DMA    ring;
@@ -363,8 +365,14 @@ static void rx_service(void)
          fl = 0;
          if ((f[1] & 0x40) && !(d[3] & 0x08) && (d[2] & 0x70))
             fl |= RXF_DECRYPTED;             /* the chip decrypted it: CCMP header and MIC still in place     */
-         if ((f[0] & 0x0C) == 0x08)
-            g_rx_rate = (UCHAR)(d[12] & 0x7F);
+         if ((f[0] & 0x0C) == 0x08) {
+            UCHAR r = (UCHAR)(d[12] & 0x7F);
+
+            g_rx_rate = r;
+            g_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : 8)))))))]++;
+            if (pl > g_rx_max)
+               g_rx_max = pl;
+         }
          sta_rx_frame(f, pl, g_curch, (d[3] & 0x04) && drv ? rx_rssi(d + RXD88 + sh) : 0, fl, get32(d + 20));
       }
       rx_arm(g_rxrp);
@@ -388,6 +396,8 @@ static void service_once(void)
    if (r0) g_isr0 = r0;
    if (r1) g_isr1 = r1;
    if (r0 & IMR_RDU) g_rx_rdu++;
+   if (r1 & IMR1_RXFOVW) g_rx_fovw++;
+   if (r1 & IMR1_TXFOVW) g_tx_fovw++;
    rx_service();
    r88_link_tick();
    sta_rx_tick();
