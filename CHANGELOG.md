@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.4 "dev" (2026-11-28)
+
+Second report from Dave McKenna (RTL8821CE, 0.0.3): the driver loads and prints its boot lines, `\DEV\WRND32$` exists,
+but after the STARTUP.CMD firmware copy the status text still said `FWFILE ... LEN=00000000 missing`, `STATE=0000 DOWN`:
+the firmware was not taken, so the chip was never started and every association failed ("adapter not ready").
+
+* New status line `WRITE streams= closed= writes= first= head= kind= err= rc= blocks=`: how many writes to the device
+  there were, the size of the first one, its first four bytes, how the driver classified it (1 firmware, 3 text) and
+  why a firmware upload failed (`rc`: 1 file over 4 MB, 2 no DMA memory, 3 no selector).
+* A write is taken as a firmware image after two signature bytes (RTL8821CE `21 88`, RTL8821AE `01 21`) instead of 32:
+  a write to a device can be split at a page boundary, and a short first piece made the whole file count as text.
+  This is the one cause found by reading the code; the new line will show whether it was the one.
+
 ## 0.0.3 "dev" (2026-11-28)
 
 First hardware report (RTL8821CE, Dave McKenna): the RTL8821CE driver loaded silently - no boot message even with /V -

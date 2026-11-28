@@ -107,6 +107,10 @@ void dd_err(const char *what, ULONG v)
 #define K_TEXT  3
 
 static USHORT g_wr_sfn = 0xFFFF, g_wr_kind, g_wr_err;
+/* what the last write stream looked like, for the status text ("WRITE ..."): a firmware file that is not taken is
+ * otherwise invisible (the adapter just stays DOWN) */
+static USHORT g_wr_n, g_wr_first, g_wr_kindlast, g_wr_errlast, g_wr_rc, g_wr_streams, g_wr_closed;
+static UCHAR  g_wr_head[4];
 static char   g_cmd[82];
 static USHORT g_cmdn;
 static USHORT g_rd_sfn = 0xFFFF, g_rd_done;
@@ -177,6 +181,9 @@ void dd_dev_close(USHORT sfn)
    if (sfn != g_wr_sfn)
       return;
    nic_lock();
+   g_wr_closed++;
+   g_wr_kindlast = g_wr_kind;
+   g_wr_errlast = g_wr_err;
    if (g_wr_kind == K_FW) {
       g_fwblob.done = (USHORT)(g_wr_err ? 0 : 1);
       tstr("[fw ");
@@ -204,9 +211,13 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
    if (!n)
       return;
    nic_lock();
+   g_wr_n++;
    if (sfn != g_wr_sfn) {                        /* first write of this handle: what is it?                */
       USHORT k = (n < sizeof(head)) ? n : (USHORT)sizeof(head);
 
+      g_wr_streams++;
+      g_wr_first = n;
+      g_wr_rc = 0;
       g_wr_sfn = sfn;
       g_wr_err = 0;
       g_cmdn = 0;
@@ -214,7 +225,10 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
       s = scr_map(SCR_B, phys, k);
       if (s)
          rt_movmem((PVOID)head, MAKEP(s, 0), k);
+      for (i = 0; i < 4; i++)
+         g_wr_head[i] = head[i];
       g_wr_kind = hw_fw_is_mine((UCHAR FAR *)head, k) ? K_FW : K_TEXT;
+      g_wr_kindlast = g_wr_kind;
       if (g_wr_kind == K_FW) {
          if (g_hw_ready) {
             tstr("[upload ignored: the adapter is running]");
@@ -224,8 +238,14 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
       }
    }
    if (g_wr_kind == K_FW) {
-      if (!g_wr_err && blob_write(&g_fwblob, phys, n))
-         g_wr_err = 1;
+      if (!g_wr_err) {
+         int rc = blob_write(&g_fwblob, phys, n);
+
+         if (rc) {
+            g_wr_err = 1;
+            g_wr_rc = (USHORT)(-rc);              /* 1 more than 4 MB, 2 AllocPhys, 3 selector                */
+         }
+      }
    } else {
       s = scr_map(SCR_B, phys, n);
       for (i = 0; s && i < n; i++) {
@@ -285,6 +305,10 @@ static void build_status(void)
    ps("PCI="); ph(g_pci_bdf, 4); ps(" ID="); ph(g_pci_ven, 4); ps(":"); ph(g_pci_dev, 4);
    ps(" SUB="); ph(g_pci_subven, 4); ps(":"); ph(g_pci_subdev, 4);
    ps(" REV="); ph(g_pci_rev, 2); ps(" IRQ="); ph(g_pci_irq, 2); ps(" BAR0="); ph(g_bar0, 8); nl();
+   ps("WRITE streams="); ph(g_wr_streams, 4); ps(" closed="); ph(g_wr_closed, 4); ps(" writes="); ph(g_wr_n, 4);
+   ps(" first="); ph(g_wr_first, 4); ps(" head="); for (i = 0; i < 4; i++) ph(g_wr_head[i], 2);
+   ps(" kind="); ph(g_wr_kindlast, 1); ps(" (1 firmware, 3 text) err="); ph(g_wr_errlast, 1); ps(" rc="); ph(g_wr_rc, 1);
+   ps(" blocks="); ph(g_fwblob.nblk, 2); nl();
    ps("FWFILE="); ps(hw_fw_name()); ps(" LEN="); ph(g_fwblob.len, 8); ps(g_fwblob.done ? " loaded" : " missing"); nl();
    ps("STATE="); ph(g_hw_state, 4); ps(g_hw_ready ? " READY" : (g_hw_failed ? " FAILED" : " DOWN")); nl();
    ps("MAC=");

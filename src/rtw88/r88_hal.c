@@ -54,7 +54,7 @@ char *hw_fw_name(void) { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
 
 int hw_fw_is_mine(UCHAR FAR *h, USHORT n)        /* struct rtw_fw_hdr: signature 0x8821                         */
 {
-   return n >= 32 && h[0] == 0x21 && h[1] == 0x88;
+   return n >= 2 && h[0] == 0x21 && h[1] == 0x88;       /* 0x88 is not ASCII: no debug command starts so         */
 }
 
 UCHAR hw_vendor_oui(USHORT i)

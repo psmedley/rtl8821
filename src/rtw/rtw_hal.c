@@ -71,8 +71,8 @@ char *hw_fw_name(void) { return "RTL8821AE.FW (Linux rtlwifi/rtl8821aefw_29.bin)
 /* A Realtek 8821A firmware image: header signature 0x2101 (IS_FW_HEADER_EXIST_8821). Debug commands are text. */
 int hw_fw_is_mine(UCHAR FAR *h, USHORT n)
 {
-   if (n < 32)
-      return 0;
+   if (n < 2)                                   /* two signature bytes are enough: a write can be split at a page */
+      return 0;                                 /* boundary and its first piece can be short                      */
    return h[0] == 0x01 && h[1] == 0x21;
 }
 

@@ -89,6 +89,10 @@ RTL8821CE: ready; copy the firmware file to \DEV\WRND32$ (STARTUP.CMD).
 * **"no ... adapter found"**: the driver and the card do not match (the message names the right driver), or OS/2 does not see
   the card (then `pci.exe` / the Hardware Manager will not list it either: check the BIOS and the slot).
 * **"found ..." but then `path not found` for `\DEV\WRND32$`**: should not happen; please send the lines the driver printed.
+* **Loaded, but `STATE=0000 DOWN` and `FWFILE ... missing` after the STARTUP.CMD copy**: the firmware was not accepted.
+  The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (the CE
+  firmware starts `2188`, the AE firmware `0121`; anything else is the wrong file), `kind=3` means it was taken for
+  text, `err=1 rc=2` means no DMA memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
 * **"NDIS MAC is not registered"**: `[RTL8821xx_NIF]` is missing in `PROTOCOL.INI` or `PROTMAN$` is loaded after the driver.
   The adapter still works as a GenMAC device, but TCP/IP cannot bind it.
 
