@@ -48,6 +48,17 @@ extern UCHAR  g_maxw;                           /* PROTOCOL.INI MAXWIDTH (0 20, 
 extern USHORT g_link_lost;
 extern net_t *g_jnet;                           /* the scan entry being joined / joined                       */
 
+/* Event log: the last 24 things that happened to the link, with the time (ms) and an argument; printed in the status
+ * text as "EV". Codes: 1 join start (channel), 2 join done (JFAIL, 0 = ok), 3 leave (link-lost flag), 4 leave asked by the
+ * host (1 SSID empty, 2 random "disconnect" SSID, 3 DISASSOCIATE, 4 SSID set while joined, 5 bad SSID), 5 deauthentication
+ * from the AP (reason), 6 disassociation from the AP (reason), 7 beacon timeout (hw back end), 8 key added (pairwise
+ * << 8 | index), 9 key removed, 10 EAPOL from the AP, 11 EAPOL sent (result), 12 data frame not sent (result),
+ * 13 deferred re-join started. */
+void   ev_log(USHORT code, USHORT arg);
+extern USHORT g_ev_n;
+extern ULONG  g_ap_seen;                        /* dd_ms() of the last data frame from the joined AP (link supervision)      */
+ULONG  ev_get(USHORT k, USHORT FAR *code, USHORT FAR *arg);   /* k-th oldest kept event: time, code, arg */
+
 /* called by the back end */
 void   sta_rx_frame(UCHAR FAR *f, USHORT len, UCHAR chan, short rssi, USHORT rxflags, ULONG rxtime);
 #define RXF_MIC_STRIPPED 0x0002                 /* with RXF_DECRYPTED: the hardware also removed the 8-byte MIC at the end (multi-queue receive) */

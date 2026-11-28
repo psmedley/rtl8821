@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.5 "dev" (2026-11-28)
+
+Third report from Dave McKenna (RTL8821CE, 0.0.4): the firmware is taken (`first=FE00 head=2188 kind=1`, 3 blocks),
+runs (`MCUFW=...C078`), the eFuse is read (MAC D8:C0:A6:E7:6A:7F), 17 networks are found, and a join to "mchome" got as far
+as authentication, association (AID 2), the 4-way handshake and both keys installed (`keys p/g=1/1`), 20 frames
+delivered to the protocol stack - and then the link was gone (`LINK=none`) with no deauthentication from the AP.
+
+* New event log (`EV` lines of the status text): the last 24 link events with the time in ms - join start / result, every
+  leave and who asked for it (host: SSID empty, random "disconnect" SSID, DISASSOCIATE, SSID set while joined; AP:
+  deauthentication or disassociation with its reason code; the driver's own beacon timeout), keys added / removed,
+  EAPOL received / sent, data frames that could not be sent. Codes are listed in `wlan/wlan.h`.
+* Link supervision counts data frames from the AP as well as beacons (the beacon filter of the chip in the joined state
+  is one of the things not verified yet).
+* Both drivers print the log (it is in the shared station code).
+
 ## 0.0.4 "dev" (2026-11-28)
 
 Second report from Dave McKenna (RTL8821CE, 0.0.3): the driver loads and prints its boot lines, `\DEV\WRND32$` exists,

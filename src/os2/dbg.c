@@ -266,7 +266,7 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
 }
 
 /* ---- status text ----------------------------------------------------------------------------------- */
-static char   g_txt[6144];
+static char   g_txt[7168];
 static USHORT g_tn;
 
 static void ps(const char *s) { while (*s && g_tn < sizeof(g_txt) - 1) g_txt[g_tn++] = *s++; }
@@ -358,6 +358,16 @@ static void build_status(void)
    ps("LAT irq2hook max="); ph(g_lat_max, 4); ps("ms n="); ph(g_lat_n, 4);
    ps(" avg="); ph(g_lat_n ? u32_div(g_lat_sum, g_lat_n) : 0, 4); ps("ms service busy total="); ph(g_busy_tot, 8);
    ps("ms worst-second="); ph(g_busy_max, 4); ps("ms hooks="); ph(g_hook_runs, 4); ps(" irqs="); ph(g_irq_count, 4); nl();
+   {
+      USHORT k, n = (g_ev_n > 24) ? 24 : g_ev_n, c, a;
+      ULONG  t;
+
+      ps("EV (time ms, code, arg; newest last; codes in wlan.h) total="); ph(g_ev_n, 4); nl();
+      for (k = 0; k < n; k++) {
+         t = ev_get(k, &c, &a);
+         ps("EV "); ph(t, 8); ps(" "); ph(c, 2); ps(" "); ph(a, 4); nl();
+      }
+   }
    hw_status(ps, ph, nl);                                  /* the back end's own lines                         */
    for (i = 0; i < g_nnet; i++) {
       ps("NET="); ph(g_net[i].ch, 2); ps(" ");

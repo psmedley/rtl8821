@@ -93,6 +93,9 @@ RTL8821CE: ready; copy the firmware file to \DEV\WRND32$ (STARTUP.CMD).
   The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (the CE
   firmware starts `2188`, the AE firmware `0121`; anything else is the wrong file), `kind=3` means it was taken for
   text, `err=1 rc=2` means no DMA memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
+* **Joins, then drops**: the `EV` lines of the status text are a log of the link (time in ms, code, argument; the codes
+  are in `src/wlan/wlan.h`): who asked to leave (the host, the AP with its reason code, or the driver's own beacon
+  timeout) and what happened before. Send the whole status text taken right after a drop.
 * **"NDIS MAC is not registered"**: `[RTL8821xx_NIF]` is missing in `PROTOCOL.INI` or `PROTMAN$` is loaded after the driver.
   The adapter still works as a GenMAC device, but TCP/IP cannot bind it.
 

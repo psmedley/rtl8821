@@ -369,6 +369,7 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       return;                                          /* accepted; nothing to do                               */
    if (oid == OID_802_11_DISASSOCIATE) {
       g_pj = 0;
+      ev_log(4, 3);
       sta_leave();
       return;
    }
@@ -376,13 +377,14 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       ULONG sl = (dlen >= 4) ? rd32(dat) : 0UL;
       USHORT open;
 
-      if (sl == 0UL) { g_pj = 0; sta_leave(); return; }
-      if (dlen < 36 || sl > 32UL) { sta_leave(); g_st = NDIS_STATUS_FAILURE; return; }
+      if (sl == 0UL) { g_pj = 0; ev_log(4, 1); sta_leave(); return; }
+      if (dlen < 36 || sl > 32UL) { ev_log(4, 5); sta_leave(); g_st = NDIS_STATUS_FAILURE; return; }
       for (i = 0; i < (USHORT)sl; i++)
          if (dat[4 + i] < 0x20)
             break;
       if (i < (USHORT)sl) {                            /* control bytes: the supplicant's random "disconnect" SSID */
          g_pj = 0;
+         ev_log(4, 2);
          sta_leave();
          return;
       }
@@ -398,6 +400,7 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
          /* The supplicant notices a (re)association only when the BSSID it polls CHANGES, and it is a single
           * process: it cannot poll while it sits inside this request. So return at once, stay disconnected for
           * a moment and do the join from a later request (same as the RTL driver). */
+         ev_log(4, 4);
          sta_leave();
          g_pj_due = dd_ms() + 1500UL;
          g_pj = 1;
@@ -406,6 +409,7 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       g_pj = 0;
       if (sta_join(g_wany ? (UCHAR FAR *)0 : (UCHAR FAR *)g_wbssid, g_wany))
          g_st = NDIS_STATUS_FAILURE;
+      ev_log(2, g_jfail);
       return;
    }
    if (oid == OID_802_11_ADD_KEY) {                    /* NDIS_802_11_KEY: len@0 index@4 keylen@8 bssid@12 rsc@24 key@32 */
@@ -494,8 +498,11 @@ void dd_genmac_ioctl(RP_GENIOCTL FAR *rp)
          sta_poll();                              /* the AP is gone: clean up                                 */
          if (g_pj && !g_scanning && (long)(dd_ms() - g_pj_due) >= 0L) {
             g_pj = 0;                             /* the deferred (re)join, now that the drop has been visible */
-            if (!g_joined)
+            if (!g_joined) {
+               ev_log(13, 0);
                sta_join(g_wany ? (UCHAR FAR *)0 : (UCHAR FAR *)g_wbssid, g_wany);
+               ev_log(2, g_jfail);
+            }
          }
       }
    }

@@ -12,6 +12,31 @@
  */
 #include "drv.h"
 
+#define EV_N 24
+static struct { ULONG t; USHORT code, arg; } g_ev[EV_N];
+USHORT g_ev_n;
+ULONG  g_ap_seen;
+
+void ev_log(USHORT code, USHORT arg)
+{
+   USHORT fl = rt_irq_save(), i = (USHORT)(g_ev_n % EV_N);
+
+   g_ev[i].t = dd_ms();
+   g_ev[i].code = code;
+   g_ev[i].arg = arg;
+   g_ev_n++;
+   rt_irq_restore(fl);
+}
+
+ULONG  ev_get(USHORT k, USHORT FAR *code, USHORT FAR *arg)      /* k-th oldest of the kept events (0 = oldest)         */
+{
+   USHORT first = (g_ev_n > EV_N) ? (USHORT)(g_ev_n - EV_N) : 0, i = (USHORT)((first + k) % EV_N);
+
+   *code = g_ev[i].code;
+   *arg = g_ev[i].arg;
+   return g_ev[i].t;
+}
+
 net_t  g_net[NET_MAX];
 USHORT g_nnet;
 USHORT g_joined, g_authorized, g_ptk_on, g_open_net;
@@ -717,6 +742,7 @@ static void sta_mgmt_rx(UCHAR FAR *f, USHORT len)
       g_assoc_reslen = n;
       g_assoc_rx = 1;
    } else if (fc0 == 0xC0 || fc0 == 0xA0) {              /* deauthentication / disassociation                 */
+      ev_log((USHORT)(fc0 == 0xC0 ? 5 : 6), len >= 26 ? get16(f + 24) : 0);
       g_link_lost = 1;
    } else if (fc0 == 0xD0 && len >= 26 && g_joined) {    /* action                                            */
       if (f[24] == 3 && f[25] == 0)                      /* block ack: ADDBA request                          */
@@ -732,8 +758,10 @@ static void sta_mgmt_rx(UCHAR FAR *f, USHORT len)
 
 void sta_lost(void)
 {
-   if (g_joined)
+   if (g_joined) {
+      ev_log(7, 0);
       g_link_lost = 1;
+   }
 }
 
 /* ---- Ethernet <-> 802.11 payload conversion (RFC 1042 / IEEE 802.1H, as mac80211 does it) ---------------------
@@ -820,6 +848,7 @@ static void rx_eth(UCHAR FAR *eth, USHORT len)
 
    if (eth[12] == 0x88 && eth[13] == 0x8E) {           /* EAPOL: to the supplicant, never to the stack      */
       g_rx_eapol++;
+      ev_log(10, len);
       if (g_eqn >= EQ_N || len > EQ_SZ) {
          g_eq_drop++;
          return;
@@ -872,6 +901,7 @@ void sta_rx_frame(UCHAR FAR *f, USHORT len, UCHAR chan, short rssi, USHORT rxfla
       g_rx_drop[0]++;                                  /* not From-DS from our AP                           */
       return;
    }
+   g_ap_seen = dd_ms();                                /* the AP is there: data from it counts as proof     */
    if (fc0 & 0x40) {                                   /* null data / QoS null                              */
       g_rx_drop[1]++;
       return;
@@ -972,8 +1002,11 @@ static int tx_eth(UCHAR FAR *eth, USHORT len, USHORT flags)
    rt_irq_restore(fl);
    if (rc == 0)
       g_tx_data++;
-   else
+   else {
       g_tx_busy++;
+      if (g_tx_busy < 8)
+         ev_log(12, (USHORT)rc);
+   }
    return rc;
 }
 
@@ -995,7 +1028,12 @@ int sta_eapol_tx(UCHAR FAR *eth, USHORT len)
    fmemcpy((UCHAR FAR *)buf, eth, len);
    /* Unprotected while the pairwise key is not installed (4-way handshake messages 2 and 4); afterwards the
     * group-key handshake and re-keying must be encrypted, or the access point ignores them. */
-   return tx_eth((UCHAR FAR *)buf, len, (USHORT)(HWTX_EAPOL | (g_ptk_on ? HWTX_PROTECT : 0)));
+   {
+      int rc = tx_eth((UCHAR FAR *)buf, len, (USHORT)(HWTX_EAPOL | (g_ptk_on ? HWTX_PROTECT : 0)));
+
+      ev_log(11, (USHORT)rc);
+      return rc;
+   }
 }
 
 /* ---- join --------------------------------------------------------------------------------------------- */
@@ -1060,6 +1098,8 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
    fmemcpy((UCHAR FAR *)g_target, (UCHAR FAR *)n->bssid, 6);
    fmemcpy((UCHAR FAR *)g_jbssid, (UCHAR FAR *)n->bssid, 6);
    g_jch = n->ch;
+   ev_log(1, n->ch);
+   g_ap_seen = dd_ms();
    g_joining = 1;
    g_auth_status = g_assoc_status = 0xFFFF;
 
@@ -1162,6 +1202,7 @@ void sta_leave(void)
 {
    if (!g_joined && !g_joining && !g_prepared)
       return;
+   ev_log(3, g_link_lost);
    if (g_joined)
       tx_deauth();
    g_joined = g_authorized = g_ptk_on = 0;
@@ -1191,6 +1232,7 @@ int sta_key_add(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
       return -1;
    if (klen != 16)
       return -2;                                          /* CCMP only                                         */
+   ev_log(8, (USHORT)((pairwise << 8) | idx));
    if (hw_key_set(key, 16, pairwise, idx))
       return -3;
    if (pairwise) {
@@ -1205,5 +1247,6 @@ int sta_key_remove(USHORT pairwise, UCHAR idx)
    if (!g_joined || !pairwise)
       return 0;                                           /* group keys are replaced, not removed              */
    g_ptk_on = 0;
+   ev_log(9, idx);
    return hw_key_clear(1, idx);
 }

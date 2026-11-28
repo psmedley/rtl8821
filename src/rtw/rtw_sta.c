@@ -362,6 +362,8 @@ void rtw_link_tick(void)
             seen = 1;
          break;
       }
+   if ((long)(now - g_ap_seen) < 10000L)
+      seen = 1;                                 /* data frames from the AP count as well as beacons             */
    if (!seen)
       sta_lost();                                       /* no beacon for 10 s: the AP is gone               */
 }
