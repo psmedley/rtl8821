@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.7 "dev" (2026-11-29)
+
+**First working connection** (RTL8821CE, Dave McKenna, 0.0.6): the radio joins "mchome" (channel 9, 2.4 GHz, HT20), the
+status text confirms the 0.0.6 diagnosis (it connected with the made-up placeholder address, `MAC=02:4C:BA:40:4F:49`), and
+`wget` ran at 3.07 MB/s with receive aggregation in use (`BA sessions=2`).
+
+* A firmware copy while the adapter is already running (the script that does the copy runs again, e.g. `B4TCP.CMD` at a
+  TCP/IP restart) is ignored without touching the stored image: before, it marked the stored image "missing", so a later
+  restart of the adapter had no firmware. A new image written after a failed start now retries the start (before: only
+  `echo up` did).
+
 ## 0.0.6 "dev" (2026-11-28)
 
 Fourth report from Dave McKenna (RTL8821CE, 0.0.5): the driver joins "mchome" on channel 36, completes the handshake

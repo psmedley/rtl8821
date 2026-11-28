@@ -69,6 +69,13 @@ used, as in the RTL8821AU / AE drivers).
    `NETADDRESS` into `PROTOCOL.INI`) and reboot, or make the firmware `copy` run before NETBIND.
 6. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
 
+**Where to run the firmware copy.** It must run before anything uses the adapter: before the interface is configured
+(`lanN` up, DHCP), the Wireless LAN Monitor or `wpa_supplicant`. `STARTUP.CMD` does that, and so does a script that runs
+before TCP/IP starts (e.g. `B4TCP.CMD`; tested by a user on the RTL8821CE). The copy is safe to run again: if the adapter
+is already running, the driver ignores it and keeps what it has (`[firmware copy ignored]` on COM1); if an earlier start
+failed, a new copy retries it. It takes about a second. With `NETADDRESS` set by `RTWMAC.CMD`, the order against NETBIND
+no longer matters.
+
 Firmware, both Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under
 `bin\LICENCE.rtlwifi_firmware.txt`:
 

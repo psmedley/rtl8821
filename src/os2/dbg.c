@@ -109,6 +109,7 @@ void dd_err(const char *what, ULONG v)
 static USHORT g_wr_sfn = 0xFFFF, g_wr_kind, g_wr_err;
 /* what the last write stream looked like, for the status text ("WRITE ..."): a firmware file that is not taken is
  * otherwise invisible (the adapter just stays DOWN) */
+static USHORT g_wr_ign;                          /* this stream is a firmware upload to a running adapter: ignored    */
 static USHORT g_wr_n, g_wr_first, g_wr_kindlast, g_wr_errlast, g_wr_rc, g_wr_streams, g_wr_closed;
 static UCHAR  g_wr_head[4];
 static char   g_cmd[82];
@@ -184,15 +185,19 @@ void dd_dev_close(USHORT sfn)
    g_wr_closed++;
    g_wr_kindlast = g_wr_kind;
    g_wr_errlast = g_wr_err;
-   if (g_wr_kind == K_FW) {
+   if (g_wr_kind == K_FW && g_wr_ign) {
+      tstr("[firmware copy ignored: the adapter is running]"); tnl();   /* the stored image and its state stay as they are */
+   } else if (g_wr_kind == K_FW) {
       g_fwblob.done = (USHORT)(g_wr_err ? 0 : 1);
       tstr("[fw ");
       th32(g_fwblob.len);
       tstr(g_wr_err ? " FAILED]" : " loaded]");
       tnl();
       /* The file is in: start the chip now, so the real MAC is known before the protocol binds. */
-      if (!g_wr_err && !g_hw_ready && !g_hw_failed)
+      if (!g_wr_err && !g_hw_ready) {              /* a new image also retries a start that failed          */
+         g_hw_failed = 0;
          hw_up();
+      }
    } else if (g_wr_kind == K_TEXT && g_cmdn) {
       g_cmd[g_cmdn] = 0;
       run_cmd();
@@ -230,8 +235,9 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
       g_wr_kind = hw_fw_is_mine((UCHAR FAR *)head, k) ? K_FW : K_TEXT;
       g_wr_kindlast = g_wr_kind;
       if (g_wr_kind == K_FW) {
+         g_wr_ign = 0;
          if (g_hw_ready) {
-            tstr("[upload ignored: the adapter is running]");
+            g_wr_ign = 1;
             g_wr_err = 1;
          } else
             blob_reset(&g_fwblob);
