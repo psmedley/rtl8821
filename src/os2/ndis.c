@@ -602,6 +602,11 @@ static void pi_line(char *l)
          g_maxnss = (UCHAR)(*v == '1' ? 1 : 2);
          return;
       }
+      if (eqn(k, (USHORT)(e - k), "band")) {          /* BAND = AUTO | 5 | 2.4: which band to join on (default AUTO) */
+         for (v = p + 1; *v == ' ' || *v == '\t' || *v == '"'; v++) ;
+         g_bandmode = (UCHAR)(*v == '5' ? 5 : (*v == '2' ? 2 : 0));
+         return;
+      }
       if (eqn(k, (USHORT)(e - k), "channel")) {       /* CHANNEL = n: join only an access point on that primary channel */
          USHORT w = 0;
 

@@ -48,6 +48,10 @@ They are put together from working drivers:
 * RTL8821CE: the antenna and the radio grant are given to WiFi (coexistence "WiFi only"); the firmware calibrates
   (IQK) before each association.
 
+Band: a 5 GHz access point of the wanted SSID is preferred when its signal is good (-65 dBm or better), with a fall back
+to 2.4 GHz if joining it fails; `BAND = 5` or `BAND = 2.4` in the `PROTOCOL.INI` section restricts the choice (see the
+example files).
+
 Not done: 40 / 80 MHz, transmit aggregation, power save, Bluetooth (both chips are WiFi + Bluetooth combos; the
 Bluetooth half is not used), WEP / TKIP / WPA3, the RTL8812AE (2x2) and the RTL8822 family; for the RTL8821CE also
 the per-rate transmit power table, the regulatory power limits and thermal power tracking (the eFuse base power is

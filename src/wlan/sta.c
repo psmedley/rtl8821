@@ -48,6 +48,8 @@ UCHAR  g_jht, g_jht_mcs[2], g_jrates[12];
 UCHAR  g_j40, g_jsco, g_jnss = 1;
 UCHAR  g_j80, g_jcf0, g_jvrx[2], g_jvsgi80, g_jvexp;
 USHORT g_jnrates;
+UCHAR  g_bandmode, g_fail5;
+static UCHAR g_try5;                             /* the join in progress is on 5 GHz                             */
 UCHAR  g_forcech, g_maxw = 2, g_maxnss = 2;      /* MAXWIDTH: 0 = 20, 1 = 40, 2 = 80 MHz (VHT)                  */
 USHORT g_link_lost;
 net_t *g_jnet;
@@ -1064,10 +1066,27 @@ static void ap_rates(void)
    }
 }
 
+static int sta_join1(UCHAR FAR *want_bssid, USHORT any);
+
 int sta_join(UCHAR FAR *want_bssid, USHORT any)
 {
+   int rc;
+
+   g_try5 = 0;
+   rc = sta_join1(want_bssid, any);
+   if (rc == 0)
+      g_fail5 = 0;
+   else if (g_try5 && g_jfail != 1 && g_jfail != 8)
+      g_fail5 = 1;                                      /* it was a 5 GHz access point and it did not work   */
+   else if (!g_try5)
+      g_fail5 = 0;
+   return rc;
+}
+
+static int sta_join1(UCHAR FAR *want_bssid, USHORT any)
+{
    USHORT k, best = 0xFFFF, att, pos;
-   int    bestr = -1000, rv;
+   int    bestr = -1000, rv, sc;
    net_t *n;
    UCHAR FAR *h;
 
@@ -1083,10 +1102,22 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
          continue;
       if (g_forcech && g_net[k].ch != g_forcech)
          continue;
+      if ((g_bandmode == 5 && g_net[k].ch <= 14) || (g_bandmode == 2 && g_net[k].ch > 14))
+         continue;
+      /* the strongest access point wins, except that a 5 GHz one is preferred (faster, less crowded): a bonus of 100 dB
+       * when its signal is at least -65 dBm, 10 dB down to -75 dBm (as the RTL8821AU driver); after a failed join on
+       * 5 GHz the preference is off for one attempt, so a network that cannot be joined there still comes up on 2.4 GHz */
       rv = g_net[k].rssi ? (int)g_net[k].rssi : -120;
-      if (best == 0xFFFF || rv > bestr) {
+      sc = rv;
+      if (g_net[k].ch > 14 && g_bandmode == 0) {
+         if (g_fail5)
+            sc -= 100;
+         else if (rv >= -75)
+            sc += (rv >= -65) ? 100 : 10;
+      }
+      if (best == 0xFFFF || sc > bestr) {
          best = k;
-         bestr = rv;
+         bestr = sc;
       }
    }
    if (best == 0xFFFF) {
@@ -1095,6 +1126,7 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
    }
    n = &g_net[best];
    g_jnet = n;
+   g_try5 = (UCHAR)(n->ch > 14);
    fmemcpy((UCHAR FAR *)g_target, (UCHAR FAR *)n->bssid, 6);
    fmemcpy((UCHAR FAR *)g_jbssid, (UCHAR FAR *)n->bssid, 6);
    g_jch = n->ch;

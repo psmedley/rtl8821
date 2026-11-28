@@ -277,7 +277,7 @@ int hw_scan(void)
       {
          ULONG t0 = dd_ms();
 
-         while ((long)(dd_ms() - t0) < 110L) {
+         while ((long)(dd_ms() - t0) < (long)(ch_passive(ch) ? 170 : 110)) {   /* a passive channel needs a full beacon interval and more */
             hw_service();
             dd_msleep(4);
          }

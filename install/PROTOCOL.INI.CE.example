@@ -20,6 +20,11 @@
    ; address at bind time, which can be before the firmware has run and the driver has read the eFuse.
    NETADDRESS = "000000000000"
 
+   ; Optional: which band to join on. AUTO (default) takes the strongest access point of the wanted SSID but prefers
+   ; 5 GHz when its signal is good (-65 dBm or better; a small preference down to -75), and falls back to 2.4 GHz once
+   ; if a join on 5 GHz fails. 5 = only 5 GHz access points, 2.4 = only 2.4 GHz ones.
+   ; BAND = 5
+
    ; Optional: join only an access point on this primary channel (testing).
    ; CHANNEL = 6
 

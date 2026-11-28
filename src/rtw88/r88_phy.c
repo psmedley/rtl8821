@@ -16,6 +16,7 @@ UCHAR  g_channel, g_band = 2, g_iqk_mode = 1;
 USHORT g_iqk_n, g_iqk_ok, g_iqk_ms;
 UCHAR  g_txp_cck, g_txp_ofdm, g_txp_ht;
 USHORT g_tblvar;
+static ULONG g_rrsr24;                           /* REG_RRSR as the MAC table left it (used on 2.4 GHz)       */
 static ULONG g_ch_param[3];                      /* TXSF2, TXSF6, TXFILTER after the tables (CCK TX filter)   */
 
 /* ---- tables ----------------------------------------------------------------------------------------------- */
@@ -88,6 +89,7 @@ void r88_phy_set_param(void)
    g_ch_param[1] = rtw_r32(0x0A28);                          /* REG_TXSF6                                      */
    g_ch_param[2] = rtw_r32(0x0AAC);                          /* REG_TXFILTER                                   */
    g_igi = (UCHAR)(rtw_r8(0x0C50) & 0x7F);
+   g_rrsr24 = rtw_r32(REG_RRSR);
    g_band = 2;
 }
 
@@ -305,6 +307,10 @@ static void txpower(UCHAR ch)
 /* rtw_set_channel / rtw8821c_set_channel for 20 MHz */
 void r88_set_channel(UCHAR ch)
 {
+   UCHAR band = (UCHAR)(ch > 14);
+
+   if (band != g_band)                           /* response (ACK) rates: OFDM only on 5 GHz, as rtw88 does       */
+      rtw_w32(REG_RRSR, band ? 0x00000150UL : g_rrsr24);
    set_channel_bb(ch);
    set_channel_bb_swing(ch);
    set_channel_mac(ch);

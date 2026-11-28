@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.8 "dev" (2026-11-29)
+
+5 GHz joins. The driver already joined on 5 GHz (channel 36, handshake and keys complete, 0.0.5 report), but every later
+test went to 2.4 GHz, because the join took the strongest access point of the SSID whichever band it was on.
+
+* **Band preference** (shared station code, both drivers): a 5 GHz access point of the wanted SSID wins when its signal is
+  -65 dBm or better (a small preference down to -75 dBm), as in the RTL8821AU driver. If a join on 5 GHz fails (no
+  answer, refused), the next attempt falls back to 2.4 GHz and the preference comes back after it. New `PROTOCOL.INI`
+  option `BAND = AUTO | 5 | 2.4` (only 5 GHz access points / only 2.4 GHz ones); the status text has a `BAND` line.
+* RTL8821CE: the response (ACK) rate set follows the band as in rtw88 (OFDM 6 / 12 / 24 Mbit/s on 5 GHz,
+  `RRSR_INIT_5G`); 2.4 GHz keeps the table's value.
+* Scans stay 170 ms on the passive (DFS) channels 52-144, where nothing may be sent and a beacon every 102 ms must be
+  caught (110 ms before).
+* Checked and left as is: the 5 GHz channel switch, RF and BB settings, channel groups and transmit power offsets of the
+  RTL8821CE against rtw88 (the eFuse path layout is 42 bytes per path; 5 GHz bases at 0x22, differences at 0x30).
+
 ## 0.0.7 "dev" (2026-11-29)
 
 **First working connection** (RTL8821CE, Dave McKenna, 0.0.6): the radio joins "mchome" (channel 9, 2.4 GHz, HT20), the
