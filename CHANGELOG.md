@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.10 "dev" (2026-11-29)
+
+Dave McKenna, 0.0.9: 5 GHz 2.94 MB/s, 2.4 GHz 2.02 MB/s; the widget now joins 5 GHz by itself (band preference works).
+The new `RXRATE` line is clean (no FIFO overflows, no CRC errors, most frames MCS 7 and MCS 4-6), so the radio is not the
+limit. The `BA` line shows the AP's block-ack requests being refused (`refused=1F`/`14`, all "no session"): the driver
+held only 2 receive aggregation sessions, and an AP that asks for more TIDs then sends single frames.
+
+* 4 receive block-ack sessions instead of 2.
+* `BA` status line: `bufs=` (reorder buffers obtained), `refusedtids=` (bit mask of the TIDs refused), `lastpar=`.
+
 ## 0.0.9 "dev" (2026-11-29)
 
 Both bands work (RTL8821CE, Dave McKenna, 0.0.6; the widget chose 2.4 GHz, 5 GHz was reached by another way): `wget` 3.07

@@ -288,7 +288,7 @@ static int tx_deauth(void)
  * sequence-number order here, in a reorder buffer (mac80211 ieee80211_sta_manage_reorder_buf, which iwm also leaves
  * to net80211 for this firmware). A frame that is missing for BA_HOLD_MS is skipped. Frames are held as Ethernet
  * frames in DMA memory (allocated at join time: the receive path must not allocate). */
-#define BA_N        2                                   /* sessions at once                                   */
+#define BA_N        4                                   /* sessions at once                                   */
 #define BA_WIN      32                                  /* window: a power of two (the slot of a number is sn % win) */
 #define BA_SLOT     1520
 #define BA_HOLD_MS  100
@@ -305,7 +305,8 @@ static ba_t   g_ba[BA_N];
 static DMA    g_ba_buf[BA_N];
 static UCHAR  g_ba_buf_ok[BA_N];
 UCHAR  g_ampdu = 1;
-USHORT g_ba_why_nobuf, g_ba_why_hw;                     /* why ADDBA requests were refused: no session or buffer / the back end said no */
+USHORT g_ba_why_nobuf, g_ba_why_hw, g_ba_ref_tids, g_ba_ref_par;
+UCHAR  g_ba_nbufs;                     /* why ADDBA requests were refused: no session or buffer / the back end said no */
 USHORT g_ba_started, g_ba_refused, g_ba_stopped, g_ba_rel, g_ba_old, g_ba_dup, g_ba_to, g_ba_max, g_ba_direct;
 
 static void rx_eth(UCHAR FAR *eth, USHORT len);
@@ -326,6 +327,9 @@ static void ba_alloc(void)
    for (i = 0; i < BA_N; i++)
       if (!g_ba_buf_ok[i] && dma_get((USHORT)(BA_WIN * BA_SLOT), &g_ba_buf[i]) == 0)
          g_ba_buf_ok[i] = 1;
+   g_ba_nbufs = 0;
+   for (i = 0; i < BA_N; i++)
+      g_ba_nbufs += g_ba_buf_ok[i];
 }
 
 static void ba_out(USHORT bi, ba_t *b, USHORT idx)      /* hand a held frame to the stack                      */
@@ -498,6 +502,8 @@ static void ba_addba_request(UCHAR FAR *f, USHORT len)
    if (bi < 0) {                                        /* no (more) sessions: refuse, the AP sends single MPDUs */
       g_ba_refused++;
       g_ba_why_nobuf++;
+      g_ba_ref_tids |= (USHORT)(1 << (tid & 15));
+      g_ba_ref_par = params;
       tx_addba_resp(f, 37, params);                     /* status 37: request declined                         */
       return;
    }
