@@ -261,8 +261,8 @@ int hw_scan(void)
 }
 
 /* ---- join ---------------------------------------------------------------------------------------------------------- */
-int hw_chan_ht40(UCHAR ch)  { (void)ch; return 0; }
-int hw_chan_vht80(UCHAR ch) { (void)ch; return 0; }
+int hw_chan_ht40(UCHAR ch)  { (void)ch; return 1; }                          /* the AP decides; PROTOCOL.INI MAXWIDTH limits it */
+int hw_chan_vht80(UCHAR ch) { return ch >= 36 && ch <= 161; }
 
 static void media_status(int connect)           /* H2C MEDIA_STATUS_RPT, MAC id 0                                */
 {
@@ -296,6 +296,13 @@ int hw_join_complete(void)
    rtw_w32(REG_RCR, R88_RCR_LINKED);
    media_status(1);
    g_jnss = 1;
+   if (g_j80) {                                 /* the width of the AP's channel (rtw_update_channel / rtw_set_channel) */
+      int d = (int)g_curch - (int)g_jcf0;
+
+      r88_set_chan_bw(g_jcf0, 2, (UCHAR)(d == 2 ? 1 : (d == 6 ? 3 : (d == -2 ? 2 : 4))));
+   } else if (g_j40) {
+      r88_set_chan_bw((UCHAR)(g_jsco == 1 ? g_curch + 2 : g_curch - 2), 1, (UCHAR)(g_jsco == 1 ? 2 : 1));
+   }
    g_next_chk = dd_ms() + 1000UL;
    return 0;
 }

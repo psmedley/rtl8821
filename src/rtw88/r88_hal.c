@@ -767,7 +767,7 @@ void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), voi
    ps("EFUSE ok="); ph(g_ef_ok, 1); ps(" rfe="); ph(g_rfe, 2); ps(" pkg1="); ph(g_pkg1, 1); ps(" btg="); ph(g_rfe_btg, 1);
    ps(" tables="); ph(g_tblvar, 1); ps(" xtal="); ph(g_xtal, 2); ps(" board="); ph(g_boardopt, 2); ps(" bt="); ph(g_btset, 2);
    ps(" swing="); ph(g_swing2g, 2); ph(g_swing5g, 2); ps(" thermal="); ph(g_thermal, 2); ps(" ant="); ph(g_ant_ok, 1); nl();
-   ps("PHY ch="); ph(g_channel, 2); ps(" band="); ph(g_band, 1); ps(" igi="); ph(g_igi, 2);
+   ps("PHY ch="); ph(g_channel, 2); ps(" width="); ph(g_bw, 1); ps(" (0 20, 1 40, 2 80 MHz)"); ps(" band="); ph(g_band, 1); ps(" igi="); ph(g_igi, 2);
    ps(" txp cck/ofdm/ht="); ph(g_txp_cck, 2); ps("/"); ph(g_txp_ofdm, 2); ps("/"); ph(g_txp_ht, 2);
    ps(" IQK mode="); ph(g_iqk_mode, 1); ps(" n="); ph(g_iqk_n, 4); ps(" ok="); ph(g_iqk_ok, 4); ps(" ms="); ph(g_iqk_ms, 4); nl();
    ps("REGS CR="); ph(g_nbarsel ? rtw_r32(REG_CR) : 0UL, 8); ps(" RCR="); ph(g_nbarsel ? rtw_r32(REG_RCR) : 0UL, 8);
@@ -781,7 +781,8 @@ void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), voi
    ps(" rdu="); ph(g_rx_rdu, 4); ps(" rate="); ph(g_rx_rate, 2); nl();
    ps("RXRATE cck="); ph(g_rx_hist[0], 4); ps(" 6/9="); ph(g_rx_hist[1], 4); ps(" 12/18="); ph(g_rx_hist[2], 4);
    ps(" 24/36="); ph(g_rx_hist[3], 4); ps(" 48/54="); ph(g_rx_hist[4], 4); ps(" mcs0-3="); ph(g_rx_hist[5], 4);
-   ps(" mcs4-6="); ph(g_rx_hist[6], 4); ps(" mcs7="); ph(g_rx_hist[7], 4); ps(" mcs8+="); ph(g_rx_hist[8], 4);
+   ps(" mcs4-6="); ph(g_rx_hist[6], 4); ps(" mcs7="); ph(g_rx_hist[7], 4); ps(" mcs8-15="); ph(g_rx_hist[8], 4); ps(" vht="); ph(g_rx_hist[9], 4);
+   ps(" bw20/40/80="); ph(g_rx_bw[0], 4); ps("/"); ph(g_rx_bw[1], 4); ps("/"); ph(g_rx_bw[2], 4);
    ps(" longest="); ph(g_rx_max, 4); ps(" rxfifo-overflow="); ph(g_rx_fovw, 4); ps(" txfifo-overflow="); ph(g_tx_fovw, 4); nl();
    ps("TX be="); ph(g_tx_ok[0], 4); ps(" mgmt="); ph(g_tx_ok[1], 4); ps(" h2c="); ph(g_tx_ok[2], 4);
    ps(" full be/mgmt/h2c="); ph(g_tx_full[0], 4); ps("/"); ph(g_tx_full[1], 4); ps("/"); ph(g_tx_full[2], 4);

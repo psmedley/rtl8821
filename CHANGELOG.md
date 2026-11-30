@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.11 "dev" (2026-11-30)
+
+Dave McKenna, 0.0.10: block-ack refusals are gone but the speed did not change (3.08 MB/s on 5 GHz, 2.19 on 2.4 GHz; two
+downloads at once add up to only 3.5 MB/s; wired 26.8 MB/s). The driver joined every access point at 20 MHz, one stream,
+so MCS 7 / 72 Mbit/s was the ceiling.
+
+* RTL8821CE: 40 MHz (HT) and 80 MHz (VHT) channels. The station already negotiated them (as in the iwlwifi driver); the
+  back end now follows rtw88's `rtw_set_channel` for them: primary channel place, ADC clock, RX sub-band, RF 0x18 bandwidth,
+  MAC data sub-channel and RF mode, RX FIR. A join still happens on the primary channel at 20 MHz and the radio switches to
+  the AP's width when the association is complete; scans and a new join go back to 20 MHz. `MAXWIDTH = 20` in PROTOCOL.INI
+  turns it off.
+* Status: `PHY ... width=` (0 20, 1 40, 2 80 MHz); `RXRATE` has `mcs8-15`, `vht` and `bw20/40/80` (frames received by
+  channel width). Not tested on hardware yet. Transmit still uses legacy rates, so uploads are not faster.
+
 ## 0.0.10 "dev" (2026-11-29)
 
 Dave McKenna, 0.0.9: 5 GHz 2.94 MB/s, 2.4 GHz 2.02 MB/s; the widget now joins 5 GHz by itself (band preference works).

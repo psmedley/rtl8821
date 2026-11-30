@@ -12,7 +12,7 @@
 #include "drv.h"
 #include "r88.h"
 
-UCHAR  g_channel, g_band = 2, g_iqk_mode = 1;
+UCHAR  g_channel, g_band = 2, g_iqk_mode = 1, g_bw;
 USHORT g_iqk_n, g_iqk_ok, g_iqk_ms;
 UCHAR  g_txp_cck, g_txp_ofdm, g_txp_ht;
 USHORT g_tblvar;
@@ -123,7 +123,7 @@ static void switch_rf_set(UCHAR set)
    rtw_w32(0x0CB8, r);
 }
 
-static void set_channel_bb(UCHAR ch)
+static void set_channel_bb(UCHAR ch, UCHAR bw, UCHAR idx)
 {
    ULONG v;
 
@@ -156,8 +156,18 @@ static void set_channel_bb(UCHAR ch)
       else if (ch <= 116) w32_mask(0x0860, 0x1FFE0000UL, 0x452UL);
       else                w32_mask(0x0860, 0x1FFE0000UL, 0x412UL);
    }
-   v = rtw_r32(0x08AC);                                      /* REG_ADCCLK, 20 MHz                             */
-   v = (v & 0xFFCFFC00UL) | 0x10010000UL;
+   v = rtw_r32(0x08AC);                                      /* REG_ADCCLK                                     */
+   if (bw == 1) {
+      if (idx == 1)
+         w32_set(0x0A00, 0x00000010UL);                      /* REG_RXSB bit 4: primary channel is the upper   */
+      else
+         w32_clr(0x0A00, 0x00000010UL);
+      v = (v & 0xFF3FF300UL) | 0x20020000UL | ((ULONG)(idx & 0x0F) << 2) | 1UL;
+   } else if (bw == 2) {
+      v = (v & 0xFCFFCF00UL) | 0x40040000UL | ((ULONG)(idx & 0x0F) << 2) | 2UL;
+   } else {
+      v = (v & 0xFFCFFC00UL) | 0x10010000UL;
+   }
    rtw_w32(0x08AC, v);
    w32_mask(0x08C4, 0x40000000UL, 1UL);                      /* REG_ADC160 bit 30                              */
 }
@@ -172,10 +182,18 @@ static void set_channel_bb_swing(UCHAR ch)                   /* rtw8821c_get_bb_
    w32_mask(0x0C1C, 0xFFE00000UL, (ULONG)s2s[sw / 3]);
 }
 
-static void set_channel_mac(UCHAR ch)                        /* rtw_set_channel_mac, 20 MHz                    */
+static void set_channel_mac(UCHAR ch, UCHAR bw, UCHAR idx)   /* rtw_set_channel_mac                            */
 {
-   rtw_w8(REG_DATA_SC, 0);
-   w32_clr(REG_WMAC_TRXPTCL_CTL, 0x00000180UL);              /* BIT_RFMOD: 20 MHz                              */
+   UCHAR sc40 = 0;
+
+   if (bw == 2)
+      sc40 = (idx == 1 || idx == 3) ? 9 : 10;                /* RTW_SC_40_UPPER / LOWER                        */
+   rtw_w8(REG_DATA_SC, (UCHAR)((bw ? idx : 0) | (sc40 << 4)));
+   w32_clr(REG_WMAC_TRXPTCL_CTL, 0x00000180UL);              /* BIT_RFMOD                                      */
+   if (bw == 2)
+      w32_set(REG_WMAC_TRXPTCL_CTL, 0x00000100UL);           /* 80 MHz                                         */
+   else if (bw == 1)
+      w32_set(REG_WMAC_TRXPTCL_CTL, 0x00000080UL);           /* 40 MHz                                         */
    w32_clr(REG_AFE_XTAL_CTRL, 0x00300000UL);                 /* MAC clock 80 MHz (MAC_CLK_HW_DEF_80M)          */
    rtw_w8(REG_USTIME_TSF, 80);
    rtw_w8(REG_USTIME_EDCA, 80);
@@ -183,7 +201,7 @@ static void set_channel_mac(UCHAR ch)                        /* rtw_set_channel_
    else         w8_clr(REG_CCK_CHECK, 0x80);
 }
 
-static void set_channel_rf(UCHAR ch)
+static void set_channel_rf(UCHAR ch, UCHAR bw)
 {
    ULONG r18 = rf_read(0x18);
 
@@ -195,7 +213,7 @@ static void set_channel_rf(UCHAR ch)
       r18 |= 0x00020000UL;                                   /* RF18_RFSI_GE                                   */
    else if (ch > 140)
       r18 |= 0x00040000UL;                                   /* RF18_RFSI_GT                                   */
-   r18 |= 0x00000C00UL;                                      /* RF18_BW_20M                                    */
+   r18 |= (bw == 2) ? 0x00000400UL : (bw == 1 ? 0x00000800UL : 0x00000C00UL);   /* RF18_BW_80M / 40M / 20M       */
    if (ch <= 14) {
       switch_rf_set((UCHAR)(g_rfe_btg ? RF_SET_BTG : RF_SET_WLG));
       rf_mask(0xDF, 0x00000040UL, 1UL);                      /* RF_LUTDBG bit 6                                */
@@ -209,12 +227,12 @@ static void set_channel_rf(UCHAR ch)
    rf_mask(0xB8, 0x00080000UL, 1UL);
 }
 
-static void set_channel_rxdfir(void)                         /* 20 MHz                                         */
+static void set_channel_rxdfir(UCHAR bw)
 {
    w32_mask(0x0948, 0x30000000UL, 2UL);                      /* REG_ACBB0                                      */
-   w32_mask(0x094C, 0x30000000UL, 2UL);                      /* REG_ACBBRXFIR                                  */
-   w32_mask(0x0C20, 0x80000000UL, 1UL);                      /* REG_TXDFIR                                     */
-   w32_mask(0x08F0, 0x80000000UL, 0UL);                      /* REG_CHFIR                                      */
+   w32_mask(0x094C, 0x30000000UL, bw == 2 ? 1UL : 2UL);      /* REG_ACBBRXFIR                                  */
+   w32_mask(0x0C20, 0x80000000UL, bw ? 0UL : 1UL);           /* REG_TXDFIR                                     */
+   w32_mask(0x08F0, 0x80000000UL, bw == 2 ? 1UL : 0UL);      /* REG_CHFIR                                      */
 }
 
 /* ---- transmit power ------------------------------------------------------------------------------------------
@@ -304,21 +322,28 @@ static void txpower(UCHAR ch)
    txagc_write(0x2C, 12, g_txp_ht);                          /* VHT 1SS MCS 0 - 9 (and the two slots after)    */
 }
 
-/* rtw_set_channel / rtw8821c_set_channel for 20 MHz */
-void r88_set_channel(UCHAR ch)
+/* rtw_set_channel / rtw8821c_set_channel: ch = the centre channel of the width, bw 0 = 20, 1 = 40, 2 = 80 MHz, idx = the
+ * primary channel's place (RTW_SC_20_UPPER 1 / LOWER 2 / UPMOST 3 / LOWEST 4; 0 for 20 MHz) */
+void r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx)
 {
    UCHAR band = (UCHAR)(ch > 14);
 
    if (band != g_band)                           /* response (ACK) rates: OFDM only on 5 GHz, as rtw88 does       */
       rtw_w32(REG_RRSR, band ? 0x00000150UL : g_rrsr24);
-   set_channel_bb(ch);
+   set_channel_bb(ch, bw, idx);
    set_channel_bb_swing(ch);
-   set_channel_mac(ch);
-   set_channel_rf(ch);
-   set_channel_rxdfir();
+   set_channel_mac(ch, bw, idx);
+   set_channel_rf(ch, bw);
+   set_channel_rxdfir(bw);
    txpower(ch);
    g_channel = ch;
+   g_bw = bw;
    g_band = (UCHAR)(ch > 14);
+}
+
+void r88_set_channel(UCHAR ch)                   /* 20 MHz                                                         */
+{
+   r88_set_chan_bw(ch, 0, 0);
 }
 
 /* ---- IQ calibration by the firmware (rtw8821c_do_iqk): H2C packet IQK (sub id 0x0E, clear 0, segment 1 when

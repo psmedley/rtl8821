@@ -37,8 +37,8 @@ They are put together from working drivers:
 ## What they do (once they run)
 
 * Scan of 2.4 GHz (1-13) and 5 GHz (36-64, 100-140 passive, 149-165), the networks in the Wireless LAN Monitor.
-* Join an open or WPA2-PSK (CCMP) network: open authentication, association (HT 20 MHz and WMM when the access point
-  has them), the 4-way and group handshakes through `wpa_supplicant`, keys in the chip's CAM (hardware CCMP).
+* Join an open or WPA2-PSK (CCMP) network: open authentication, association (HT, 40 MHz and 80 MHz (VHT) channels when the access point
+  uses them (RTL8821CE; the RTL8821AE stays at 20 MHz), and WMM), the 4-way and group handshakes through `wpa_supplicant`, keys in the chip's CAM (hardware CCMP).
 * IP over WiFi through the normal TCP/IP stack: configure `lanN` for DHCP or a static address as for any adapter
   (unlike the USB drivers, there is no DHCP client inside these drivers).
 * Receive aggregation (A-MPDU): the chip answers with block acks, `wlan/sta.c` puts frames back in order.
@@ -52,7 +52,7 @@ Band: a 5 GHz access point of the wanted SSID is preferred when its signal is go
 to 2.4 GHz if joining it fails; `BAND = 5` or `BAND = 2.4` in the `PROTOCOL.INI` section restricts the choice (see the
 example files).
 
-Not done: 40 / 80 MHz, transmit aggregation, power save, Bluetooth (both chips are WiFi + Bluetooth combos; the
+Not done: 40 / 80 MHz on the RTL8821AE, transmit at HT / VHT rates and transmit aggregation, power save, Bluetooth (both chips are WiFi + Bluetooth combos; the
 Bluetooth half is not used), WEP / TKIP / WPA3, the RTL8812AE (2x2) and the RTL8822 family; for the RTL8821CE also
 the per-rate transmit power table, the regulatory power limits and thermal power tracking (the eFuse base power is
 used, as in the RTL8821AU / AE drivers).

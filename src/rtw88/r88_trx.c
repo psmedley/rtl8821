@@ -31,7 +31,7 @@ USHORT g_trx_on;
 USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
 ULONG  g_isr0, g_isr1;
 UCHAR  g_rx_rate;
-USHORT g_rx_hist[9];                             /* data frames from the AP by rate class, see r88_hal.c hw_status    */
+USHORT g_rx_hist[10], g_rx_bw[4];                             /* data frames from the AP by rate class, see r88_hal.c hw_status    */
 USHORT g_rx_fovw, g_tx_fovw, g_rx_max;           /* chip FIFO overflows (receive / transmit), longest frame           */
 
 typedef struct {
@@ -369,7 +369,8 @@ static void rx_service(void)
             UCHAR r = (UCHAR)(d[12] & 0x7F);
 
             g_rx_rate = r;
-            g_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : 8)))))))]++;
+            g_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : (r < 0x2C ? 8 : 9))))))))]++;
+            g_rx_bw[(d[16] >> 4) & 3]++;
             if (pl > g_rx_max)
                g_rx_max = pl;
          }

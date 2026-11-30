@@ -250,9 +250,10 @@ USHORT r88_tbl_variant(UCHAR rfe, UCHAR pkg1);
 extern USHORT g_tblvar;
 
 void   r88_phy_set_param(void);                 /* BB / RF on, tables, crystal (rtw8821c_phy_set_param)       */
+void   r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx);   /* centre channel, 0/1/2 = 20/40/80 MHz, primary place */
 void   r88_set_channel(UCHAR ch);               /* 20 MHz (rtw8821c_set_channel + rtw_phy_set_tx_power_level) */
 void   r88_iqk(void);                           /* firmware IQK (H2C packet), waits for RF 0x08 = 0xABCDE     */
-extern UCHAR  g_channel, g_band, g_iqk_mode;
+extern UCHAR  g_channel, g_band, g_iqk_mode, g_bw;
 extern USHORT g_iqk_n, g_iqk_ok, g_iqk_ms;
 extern UCHAR  g_txp_cck, g_txp_ofdm, g_txp_ht;
 void   r88_dig_set(UCHAR v);
@@ -278,7 +279,7 @@ extern USHORT g_trx_on;
 extern USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
 extern ULONG  g_isr0, g_isr1;
 extern UCHAR  g_rx_rate;
-extern USHORT g_rx_hist[9], g_rx_fovw, g_tx_fovw, g_rx_max;
+extern USHORT g_rx_hist[10], g_rx_bw[4], g_rx_fovw, g_tx_fovw, g_rx_max;
 USHORT r88_trx_state(USHORT what);
 
 /* ---- r88_sta.c -------------------------------------------------------------------------------------------- */

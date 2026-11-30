@@ -31,5 +31,9 @@
    ; Optional: receive aggregation (A-MPDU), 0 or 1 (default 1). Set 0 to compare, or if downloads stall.
    ; AMPDU = 0
 
-   ; The RTL8821CE is a one-stream, 20 MHz station in this driver: STREAMS, MAXWIDTH, AGGTX, RATEADAPT and POWERSAVE
+   ; Widest channel to join: 20, 40 or 80 (MHz), default 80: the driver uses the width the access point runs, up to this.
+   ; Set 20 if a link with a 40 / 80 MHz access point is unstable.
+   ; MAXWIDTH = 20
+
+   ; The RTL8821CE is a one-stream station in this driver: STREAMS, AGGTX, RATEADAPT and POWERSAVE
    ; (options of the iwlwifi driver this one shares its OS/2 layer with) are read but change nothing here.
