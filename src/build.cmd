@@ -1,25 +1,17 @@
 @echo off
 rem SPDX-License-Identifier: GPL-2.0-only
-rem Build RTL8821AE.OS2 and RTL8821CE.OS2 on OS/2 / ArcaOS with Open Watcom 2.0 (binp on PATH, WATCOM set) + NASM.
-rem usage: build    (run in src; objects go to obj\ae\ and obj\ce\, the drivers to RTL8821AE.OS2 and RTL8821CE.OS2)
-rem The compiler flags are written out on each wcc line: CMD.EXE does not expand %VAR% the same way
-rem inside a FOR command, and wcc then sees the flags as extra file names (E1139).
+rem Build unified mixed 16/32-bit RTL8821.OS2 (RTL8821AE + RTL8821CE) on OS/2 / ArcaOS
+rem with Open Watcom 2.0 (wcc386, wasm, wlink).
+rem usage: build    (run in rtl8821\src; objects go to obj\, the driver to RTL8821.OS2)
 if "%WATCOM%"=="" set WATCOM=C:\WATCOM
-set PATH=%WATCOM%\binp;C:\usr\bin;%PATH%
+set PATH=%WATCOM%\binp;%PATH%
 set beginlibpath=%WATCOM%\binp\dll
 set INCLUDE=
 if not exist obj mkdir obj
-if not exist obj\ae mkdir obj\ae
-if not exist obj\ce mkdir obj\ce
-rem ---- RTL8821AE (back end rtw)
-for %%f in (hdr lib ndisx end) do nasm -f obj os2\%%f.asm -o obj\ae\%%f.obj
-for %%f in (strat pci mem ndis genmac dbg) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -i=rtw -fo=obj\ae\%%f.obj os2\%%f.c
-for %%f in (sta) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -i=rtw -fo=obj\ae\%%f.obj wlan\%%f.c
-for %%f in (rtw_io rtw_hal rtw_phy rtw_trx rtw_sta rtw_tbl) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -i=rtw -fo=obj\ae\%%f.obj rtw\%%f.c
-wlink @rtl8821ae.lnk
-rem ---- RTL8821CE (back end rtw88, -dR88)
-for %%f in (hdr lib ndisx end) do nasm -f obj os2\%%f.asm -o obj\ce\%%f.obj
-for %%f in (strat pci mem ndis genmac dbg) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -dR88 -i=rtw88 -fo=obj\ce\%%f.obj os2\%%f.c
-for %%f in (sta) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -dR88 -i=rtw88 -fo=obj\ce\%%f.obj wlan\%%f.c
-for %%f in (r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j -i=os2 -i=wlan -dR88 -i=rtw88 -fo=obj\ce\%%f.obj rtw88\%%f.c
-wlink @rtl8821ce.lnk
+for %%f in (startup16 ndis16 rt32 end16) do wasm -5p -bt=os2 -zq -i=os2 -fo=obj\%%f.obj os2\%%f.asm
+for %%f in (strat pci mem ndis genmac dbg) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -fo=obj\%%f.obj os2\%%f.c
+for %%f in (sta) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -fo=obj\%%f.obj wlan\%%f.c
+for %%f in (rtl_mux) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -fo=obj\%%f.obj %%f.c
+for %%f in (rtw_io rtw_hal rtw_phy rtw_trx rtw_sta rtw_tbl) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=rtw -fo=obj\%%f.obj rtw\%%f.c
+for %%f in (r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=rtw88 -fo=obj\%%f.obj rtw88\%%f.c
+wlink @rtl8821.lnk

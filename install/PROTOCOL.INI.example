@@ -5,14 +5,14 @@
 [IBMLXCFG]
 
    TCPIP_NIF = TCPIP.NIF
-   RTL8821AE_NIF = RTL8821AE.NIF
+   RTL8821_NIF = RTL8821.NIF
 
 [TCPIP_NIF]
 
    DriverName = TCPIP$
-   Bindings = RTL8821AE_NIF
+   Bindings = RTL8821_NIF
 
-[RTL8821AE_NIF]
+[RTL8821_NIF]
 
    DriverName = WRND32$
 
@@ -31,5 +31,9 @@
    ; Optional: receive aggregation (A-MPDU), 0 or 1 (default 1). Set 0 to compare, or if downloads stall.
    ; AMPDU = 0
 
-   ; The RTL8821AE is a one-stream, 20 MHz station in this driver: STREAMS, MAXWIDTH, AGGTX, RATEADAPT and POWERSAVE
+   ; Widest channel to join on the RTL8821CE: 20, 40 or 80 (MHz), default 80 (the RTL8821AE always runs 20 MHz).
+   ; Set 20 if a link with a 40 / 80 MHz access point is unstable.
+   ; MAXWIDTH = 20
+
+   ; Both adapters are one-stream stations in this driver: STREAMS, AGGTX, RATEADAPT and POWERSAVE
    ; (options of the iwlwifi driver this one shares its OS/2 layer with) are read but change nothing here.

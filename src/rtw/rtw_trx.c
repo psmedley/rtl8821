@@ -165,7 +165,7 @@ void rtw_irq_disable(void)
 }
 
 /* Interrupt time: is the (shared) line ours? Then mask the chip until the context hook has serviced it. */
-USHORT hw_irq(void)
+USHORT rtw_hw_irq(void)
 {
    ULONG r, e;
 
@@ -373,7 +373,7 @@ static void service_once(void)
    sta_rx_tick();                            /* block-ack reorder buffers: frames that waited too long        */
 }
 
-void hw_service(void)
+void rtw_hw_service(void)
 {
    USHORT id = (USHORT)(rt_cpu_id() + 1);
 
@@ -391,9 +391,9 @@ void hw_service(void)
    rt_lock_release(&g_svc_lock);
 }
 
-void hw_hook(void)
+void rtw_hw_hook(void)
 {
-   hw_service();
+   rtw_hw_service();
    if (g_irq_masked && g_trx_on) {
       g_irq_masked = 0;
       rtw_w32(REG_HIMR, g_imr);
@@ -401,12 +401,12 @@ void hw_hook(void)
    }
 }
 
-int hw_wait(USHORT *flag, USHORT ms)
+int rtw_hw_wait(USHORT *flag, USHORT ms)
 {
    ULONG t0 = dd_ms();
 
    for (;;) {
-      hw_service();
+      rtw_hw_service();
       if (*flag)
          return 0;
       if ((long)(dd_ms() - t0) > (long)ms)

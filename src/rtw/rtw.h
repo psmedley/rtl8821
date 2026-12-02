@@ -233,6 +233,22 @@ void   rtw_keys_reset(UCHAR secure);
 UCHAR  rtw_rate_for(UCHAR FAR *body, USHORT blen, USHORT flags);
 void   rtw_link_tick(void);                     /* service path, once a second: beacon loss, receiver gain    */
 
+/* ---- hw_ops_t implementations (exported via g_rtw_ops in rtw_hal.c) ------------------------------------ */
+USHORT rtw_hw_irq(void);
+void   rtw_hw_service(void);
+void   rtw_hw_hook(void);
+int    rtw_hw_wait(USHORT *flag, USHORT ms);
+int    rtw_hw_scan(void);
+int    rtw_hw_chan_ht40(UCHAR ch);
+int    rtw_hw_chan_vht80(UCHAR ch);
+int    rtw_hw_join_prepare(struct net_s *n);
+int    rtw_hw_join_complete(void);
+void   rtw_hw_leave(void);
+int    rtw_hw_mgmt_tx(UCHAR FAR *f, USHORT len);
+int    rtw_hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags);
+int    rtw_hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx);
+int    rtw_hw_key_clear(USHORT pairwise, UCHAR idx);
+
 /* ---- rtw_tbl.c ----------------------------------------------------------------------------------------- */
 typedef struct { USHORT a; UCHAR v; } rtw_mac_t;   /* MAC register, byte write                               */
 typedef struct { USHORT a; ULONG v; } rtw_bb_t;    /* baseband register (PHY_REG and AGC), dword write       */

@@ -201,8 +201,8 @@
 #define rtw_w16(a, v)    mmio_wr16((ULONG)(USHORT)(a), (USHORT)(v))
 #define rtw_w32(a, v)    mmio_wr((ULONG)(USHORT)(a), (ULONG)(v))
 void   r88_mdelay(USHORT ms);
-ULONG  shl1(ULONG v);
-ULONG  shr1(ULONG v);
+ULONG  r88_shl1(ULONG v);
+ULONG  r88_shr1(ULONG v);
 void   w8_set(USHORT a, UCHAR b);
 void   w8_clr(USHORT a, UCHAR b);
 void   w16_set(USHORT a, USHORT b);
@@ -212,25 +212,25 @@ void   w32_clr(USHORT a, ULONG b);
 void   w32_mask(USHORT a, ULONG mask, ULONG data);   /* data into the bits of mask (read-modify-write)            */
 ULONG  r32_mask(USHORT a, ULONG mask);
 void   w8_mask(USHORT a, UCHAR mask, UCHAR data);
-int    hw_ready(USHORT a, ULONG mask, ULONG target);  /* check_hw_ready: 1 = the bits reached target (10 ms)       */
-ULONG  rf_read(UCHAR reg);                           /* path A, direct (0x2800 + 4 * reg), 20 bits                */
-void   rf_write(UCHAR reg, ULONG data);              /* path A through SIPI (0xC90)                               */
-void   rf_mask(UCHAR reg, ULONG mask, ULONG data);
+int    r88_hw_ready(USHORT a, ULONG mask, ULONG target);  /* check_hw_ready: 1 = the bits reached target (10 ms)       */
+ULONG  r88_rf_read(UCHAR reg);                           /* path A, direct (0x2800 + 4 * reg), 20 bits                */
+void   r88_rf_write(UCHAR reg, ULONG data);              /* path A through SIPI (0xC90)                               */
+void   r88_rf_mask(UCHAR reg, ULONG mask, ULONG data);
 int    h2c_cmd(ULONG w0, ULONG w1);                  /* H2C mailbox command; 0 = written                          */
 int    h2c_pkt(UCHAR sub_id, UCHAR FAR *body, USHORT blen);   /* H2C packet (32 bytes) on the H2C ring          */
 int    ltecoex_write(USHORT off, ULONG v);
 int    ltecoex_read(USHORT off, ULONG FAR *v);       /* far: callers pass stack variables (SS != DS) */
-extern UCHAR  g_h2c_box;
-extern USHORT g_h2c_seq, g_h2c_busy;
+extern UCHAR  g88_h2c_box;
+extern USHORT g88_h2c_seq, g88_h2c_busy;
 
 /* ---- r88_hal.c -------------------------------------------------------------------------------------------- */
-extern USHORT g_r88_step, g_pwr_fail, g_fw_err;
-extern USHORT g_fw_ver, g_fw_sub, g_fw_h2cfmt;
-extern ULONG  g_fw_dbg7, g_mcufw;
-extern UCHAR  g_cut, g_rfe, g_pkg1, g_rfe_btg, g_xtal, g_swing2g, g_swing5g, g_thermal, g_boardopt, g_btset;
-extern UCHAR  g_ef[512];
-extern USHORT g_ef_ok;
-extern USHORT g_rsvd_boundary;
+extern USHORT g88_step, g88_pwr_fail, g88_fw_err;
+extern USHORT g88_fw_ver, g88_fw_sub, g88_fw_h2cfmt;
+extern ULONG  g88_fw_dbg7, g88_mcufw;
+extern UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal, g88_swing2g, g88_swing5g, g88_thermal, g88_boardopt, g88_btset;
+extern UCHAR  g88_ef[512];
+extern USHORT g88_ef_ok;
+extern USHORT g88_rsvd_boundary;
 
 /* ---- r88_phy.c -------------------------------------------------------------------------------------------- */
 typedef struct { USHORT a; UCHAR v; } r88_mac_t;
@@ -247,18 +247,18 @@ extern const r88_bb_t     g88_bb_tbl[];
 extern const USHORT       g88_bb_n;
 extern const r88_tblset_t g88_tbls[];
 USHORT r88_tbl_variant(UCHAR rfe, UCHAR pkg1);
-extern USHORT g_tblvar;
+extern USHORT g88_tblvar;
 
 void   r88_phy_set_param(void);                 /* BB / RF on, tables, crystal (rtw8821c_phy_set_param)       */
 void   r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx);   /* centre channel, 0/1/2 = 20/40/80 MHz, primary place */
 void   r88_set_channel(UCHAR ch);               /* 20 MHz (rtw8821c_set_channel + rtw_phy_set_tx_power_level) */
 void   r88_iqk(void);                           /* firmware IQK (H2C packet), waits for RF 0x08 = 0xABCDE     */
-extern UCHAR  g_channel, g_band, g_iqk_mode, g_bw;
-extern USHORT g_iqk_n, g_iqk_ok, g_iqk_ms;
-extern UCHAR  g_txp_cck, g_txp_ofdm, g_txp_ht;
+extern UCHAR  g88_channel, g88_band, g88_iqk_mode, g88_bw;
+extern USHORT g88_iqk_n, g88_iqk_ok, g88_iqk_ms;
+extern UCHAR  g88_txp_cck, g88_txp_ofdm, g88_txp_ht;
 void   r88_dig_set(UCHAR v);
 void   r88_dig_tick(void);
-extern UCHAR  g_dig_auto, g_igi;
+extern UCHAR  g88_dig_auto, g88_igi;
 
 /* ---- r88_trx.c -------------------------------------------------------------------------------------------- */
 int    r88_trx_alloc(void);
@@ -275,18 +275,34 @@ int    r88_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FA
 #define TXF_SEC      0x0002
 #define TXF_RPT      0x0004
 #define TXF_HWSEQ    0x0008
-extern USHORT g_trx_on;
-extern USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
-extern ULONG  g_isr0, g_isr1;
-extern UCHAR  g_rx_rate;
-extern USHORT g_rx_hist[10], g_rx_bw[4], g_rx_fovw, g_tx_fovw, g_rx_max;
+extern USHORT g88_trx_on;
+extern USHORT g88_rx_frames, g88_rx_crc, g88_rx_c2h, g88_rx_big, g88_rx_rdu, g88_svc_runs, g88_tx_ok[3], g88_tx_full[3];
+extern ULONG  g88_isr0, g88_isr1;
+extern UCHAR  g88_rx_rate;
+extern USHORT g88_rx_hist[10], g88_rx_bw[4], g88_rx_fovw, g88_tx_fovw, g88_rx_max;
 USHORT r88_trx_state(USHORT what);
 
 /* ---- r88_sta.c -------------------------------------------------------------------------------------------- */
-extern UCHAR  g_curch, g_ctlrate, g_txrate, g_txrate_auto;
-extern USHORT g_keys_p, g_keys_g, g_keys_dup, g_scan_n;
+extern UCHAR  g88_curch, g88_ctlrate, g88_txrate, g88_txrate_auto;
+extern USHORT g88_keys_p, g88_keys_g, g88_keys_dup, g88_scan_n;
 void   r88_sta_reset(void);
 void   r88_keys_reset(void);
 void   r88_link_tick(void);
+
+/* ---- hw_ops_t implementations (exported via g_r88_ops in r88_hal.c) --------------------------------------- */
+USHORT r88_hw_irq(void);
+void   r88_hw_service(void);
+void   r88_hw_hook(void);
+int    r88_hw_wait(USHORT *flag, USHORT ms);
+int    r88_hw_scan(void);
+int    r88_hw_chan_ht40(UCHAR ch);
+int    r88_hw_chan_vht80(UCHAR ch);
+int    r88_hw_join_prepare(struct net_s *n);
+int    r88_hw_join_complete(void);
+void   r88_hw_leave(void);
+int    r88_hw_mgmt_tx(UCHAR FAR *f, USHORT len);
+int    r88_hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags);
+int    r88_hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx);
+int    r88_hw_key_clear(USHORT pairwise, UCHAR idx);
 
 #endif

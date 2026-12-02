@@ -1,11 +1,10 @@
 # RTL8821CE back end (src/rtw88/)
 
 The RTL8821CE (PCI `10EC:C821`, `10EC:B821`) is the RTL8821C chip, a newer design than the RTL8821A of the
-RTL8821AE: Linux drives it with **rtw88**, not rtlwifi. `RTL8821CE.OS2` is the same driver container as
-`RTL8821AE.OS2` (the iwlwifi driver's `os2/` and `wlan/`, built with `-dR88` so it is named RTL8821CE) with this back
-end behind `wlan/hw.h`. The station logic (scan by channel sweep, join steps, keys from the supplicant, CCMP header
-from the driver, fixed-rate ladder, receiver gain, beacon supervision) is the RTL8821AE back end's; every chip
-register sequence follows rtw88.
+RTL8821AE: Linux drives it with **rtw88**, not rtlwifi. Both back ends are linked into the single unified mixed
+16/32-bit driver `RTL8821.OS2` and selected at run time via `src/rtl_mux.c` (`g_r88_ops` behind `wlan/hw.h`). The
+station logic (scan by channel sweep, join steps, keys from the supplicant, CCMP header from the driver, fixed-rate
+ladder, receiver gain, beacon supervision) is the RTL8821AE back end's; every chip register sequence follows rtw88.
 
 ## 1. What is different from the RTL8821AE
 
@@ -51,11 +50,12 @@ register sequence follows rtw88.
 
 ## 4. Memory
 
-DMA memory from `os2/mem.c`: RX ring (32 x 8 bytes) and 32 buffers of 4 KB; BE ring 32 entries, management 8, H2C 8,
-each entry with its own buffer (48-byte descriptor + frame: 1648 / 560 / 80 bytes); the beacon queue's one entry with a
-4144-byte buffer (it carries the firmware pieces); one two-entry ring for the queues that are not used (BK, VI, VO,
-HI0). About 200 KB. The firmware file is kept in `g_fwblob` (os2/mem.c). DGROUP about 56 KB (the register tables are
-24 KB of it), code about 39 KB.
+DMA memory from `os2/mem.c` (flat 32-bit `KernVMAlloc` chunks): RX ring (32 x 8 bytes) and 32 buffers of 4 KB; BE ring
+32 entries, management 8, H2C 8, each entry with its own buffer (48-byte descriptor + frame: 1648 / 560 / 80 bytes);
+the beacon queue's one entry with a 4144-byte buffer (it carries the firmware pieces); one two-entry ring for the
+queues that are not used (BK, VI, VO, HI0). About 200 KB. The firmware file is kept in `g_fwblob` (os2/mem.c). In the
+unified 32-bit LX binary both back ends and their register tables live in locked 32-bit `CGROUP` (~71 KB) and `DGROUP`
+(~83 KB) without a 64 KB segment cap.
 
 ## 5. Station details
 

@@ -15,55 +15,39 @@
 #include "drv.h"
 #include "r88.h"
 
-USHORT g_hw_ready, g_hw_failed, g_hw_state;
-UCHAR  g_hw_mac[6];
-UCHAR  g_hw_nss = 1;
-USHORT g_r88_step, g_pwr_fail, g_fw_err;
-USHORT g_fw_ver, g_fw_sub, g_fw_h2cfmt;
-ULONG  g_fw_dbg7, g_mcufw;
-UCHAR  g_cut, g_rfe, g_pkg1, g_rfe_btg, g_xtal = 0x20, g_swing2g, g_swing5g, g_thermal, g_boardopt, g_btset;
-UCHAR  g_ef[512];
-USHORT g_ef_ok;
-USHORT g_rsvd_boundary;
+USHORT g88_step, g88_pwr_fail, g88_fw_err;
+USHORT g88_fw_ver, g88_fw_sub, g88_fw_h2cfmt;
+ULONG  g88_fw_dbg7, g88_mcufw;
+UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal = 0x20, g88_swing2g, g88_swing5g, g88_thermal, g88_boardopt, g88_btset;
+UCHAR  g88_ef[512];
+USHORT g88_ef_ok;
+USHORT g88_rsvd_boundary;
 static ULONG  g_syscfg;
 static USHORT g_was_on, g_ant_ok;
 
 /* ---- device table (rtw8821ce.c) ------------------------------------------------------------------------- */
 static char *g_devname = "no Realtek RTL8821CE adapter";
-static USHORT g_matched;
 
-int hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
+static int r88_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
 {
    (void)subven; (void)subdev;
    if (ven != 0x10EC)
       return 0;
    if (dev == 0xC821 || dev == 0xB821) {
-      g_matched = 1;
       g_devname = "Realtek RTL8821CE 802.11ac PCIe (1x1)";
       g_bar_cfg = 0x18;                         /* BAR2: memory registers (rtw_pci_io_mapping bar_id 2)        */
       g_bar_len = 0x00010000UL;
       return 1;
    }
-   if (!g_matched && dev == 0x8821)
-      g_devname = "Realtek RTL8821AE: a different chip, use RTL8821AE.OS2";
    return 0;
 }
 
-char *hw_name(void)    { return g_devname; }
-char *hw_fw_name(void) { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
+static char *r88_hw_name(void)    { return g_devname; }
+static char *r88_hw_fw_name(void) { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
 
-int hw_fw_is_mine(UCHAR FAR *h, USHORT n)        /* struct rtw_fw_hdr: signature 0x8821                         */
+static int r88_hw_fw_is_mine(UCHAR FAR *h, USHORT n)        /* struct rtw_fw_hdr: signature 0x8821             */
 {
    return n >= 2 && h[0] == 0x21 && h[1] == 0x88;       /* 0x88 is not ASCII: no debug command starts so         */
-}
-
-UCHAR hw_vendor_oui(USHORT i)
-{
-   static const UCHAR rtk[3] = { 0x00, 0xE0, 0x4C };
-
-   if (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2])
-      return g_hw_mac[i < 3 ? i : 0];
-   return rtk[i < 3 ? i : 0];
 }
 
 /* ---- power sequences (rtw8821c.c, PCIe entries; every entry is for all cuts) ------------------------------- */
@@ -137,7 +121,7 @@ static int pw_run(const pw_t *s)
          rtw_w8(REG_SYS_PW_CTRL, (UCHAR)(v | 0x08));
          rtw_w8(REG_SYS_PW_CTRL, (UCHAR)(v & ~0x08));
          if (pw_poll(&s[i])) {
-            g_pwr_fail = (USHORT)(i + 1);
+            g88_pwr_fail = (USHORT)(i + 1);
             return -1;
          }
       }
@@ -209,12 +193,12 @@ static int mac_power_on(void)                    /* rtw_mac_power_on + __rtw_mac
 
 static int ddma(ULONG src, ULONG dst, ULONG ctrl)
 {
-   if (!hw_ready(REG_DDMA_CH0CTRL, 0x80000000UL, 0UL))
+   if (!r88_hw_ready(REG_DDMA_CH0CTRL, 0x80000000UL, 0UL))
       return -1;
    rtw_w32(REG_DDMA_CH0SA, src);
    rtw_w32(REG_DDMA_CH0DA, dst);
    rtw_w32(REG_DDMA_CH0CTRL, ctrl);
-   if (!hw_ready(REG_DDMA_CH0CTRL, 0x80000000UL, 0UL))
+   if (!r88_hw_ready(REG_DDMA_CH0CTRL, 0x80000000UL, 0UL))
       return -1;
    return 0;
 }
@@ -231,9 +215,9 @@ static int rsvd_write(USHORT len)
    txq2 = rtw_r8(REG_FWHW_TXQ_CTRL + 2);
    rtw_w8(REG_FWHW_TXQ_CTRL + 2, (UCHAR)(txq2 & ~0x40));   /* BIT_EN_BCNQ_DL off                                */
    r88_rsvd_kick(len);
-   if (!hw_ready(REG_FIFOPAGE_CTRL_2, 0x00008000UL, 0x00008000UL))
+   if (!r88_hw_ready(REG_FIFOPAGE_CTRL_2, 0x00008000UL, 0x00008000UL))
       rc = -1;
-   rtw_w16(REG_FIFOPAGE_CTRL_2, (USHORT)(g_rsvd_boundary | 0x8000));
+   rtw_w16(REG_FIFOPAGE_CTRL_2, (USHORT)(g88_rsvd_boundary | 0x8000));
    rtw_w8(REG_FWHW_TXQ_CTRL + 2, txq2);
    rtw_w8(REG_CR + 1, cr1);
    return rc;
@@ -250,18 +234,18 @@ static int fw_section(ULONG off, ULONG dst, ULONG size)
       n = (USHORT)((size - done) > 4096UL ? 4096 : (size - done));
       if (blob_read(&g_fwblob, off + done, r88_rsvd_buf(), n))
          return -2;
-      if (rsvd_write(n)) { g_fw_err = 3; return -3; }
+      if (rsvd_write(n)) { g88_fw_err = 3; return -3; }
       ctrl = 0xA0000000UL | (ULONG)n;           /* OWN | CHKSUM_EN | length                                     */
       if (done)
          ctrl |= 0x01000000UL;                  /* CHKSUM_CONT                                                  */
-      if (ddma(OCP_TXBUF + TXD88, dst + done, ctrl)) { g_fw_err = 4; return -4; }
+      if (ddma(OCP_TXBUF + TXD88, dst + done, ctrl)) { g88_fw_err = 4; return -4; }
       done += n;
    }
    fc = rtw_r8(REG_MCUFW_CTRL);                 /* check_fw_checksum                                            */
    if (rtw_r32(REG_DDMA_CH0CTRL) & 0x08000000UL) {
       fc = (UCHAR)((fc | (dst < OCP_DMEM ? 0x08 : 0x20)) & ~(dst < OCP_DMEM ? 0x10 : 0x40));
       rtw_w8(REG_MCUFW_CTRL, fc);
-      g_fw_err = 5;
+      g88_fw_err = 5;
       return -5;
    }
    rtw_w8(REG_MCUFW_CTRL, (UCHAR)(fc | (dst < OCP_DMEM ? 0x18 : 0x60)));
@@ -288,12 +272,12 @@ static int fw_download(void)
    ULONG  b_rqpn;
    int    rc;
 
-   g_fw_err = 1;
+   g88_fw_err = 1;
    if (blob_read(&g_fwblob, 0UL, (UCHAR FAR *)h, 64))
       return -1;
-   g_fw_ver = get16((UCHAR FAR *)h + 4);
-   g_fw_sub = h[6];
-   g_fw_h2cfmt = get16((UCHAR FAR *)h + 0x1C);
+   g88_fw_ver = get16((UCHAR FAR *)h + 4);
+   g88_fw_sub = h[6];
+   g88_fw_h2cfmt = get16((UCHAR FAR *)h + 0x1C);
    daddr = get32((UCHAR FAR *)h + 0x20) & 0x7FFFFFFFUL;
    dsz   = get32((UCHAR FAR *)h + 0x24) + 8;
    isz   = get32((UCHAR FAR *)h + 0x30) + 8;
@@ -302,7 +286,7 @@ static int fw_download(void)
    iaddr = get32((UCHAR FAR *)h + 0x3C) & 0x7FFFFFFFUL;
    if (64UL + dsz + isz + esz != g_fwblob.len)
       return -1;                                /* check_firmware_size                                          */
-   g_fw_err = 2;
+   g88_fw_err = 2;
    if (ltecoex_read(0x38, &lte))
       return -1;
    wlan_cpu(0);
@@ -349,7 +333,7 @@ static int fw_download(void)
    if ((w & 0x0050) == 0x0050)
       rtw_w16(REG_MCUFW_CTRL, (USHORT)((w | 0x4000) & ~0x0001));   /* FW_DW_RDY, MCUFWDL_EN off               */
    wlan_cpu(1);
-   g_fw_err = 6;
+   g88_fw_err = 6;
    if (ltecoex_write(0x38, lte))
       return -6;
    /* download_firmware_validate: (MCUFW_CTRL & 0xCFFF) == FW_READY (0xC078); Linux waits 10 ms, here up to 500 */
@@ -361,18 +345,18 @@ static int fw_download(void)
             break;
          r88_mdelay(2);
       }
-      g_mcufw = rtw_r32(REG_MCUFW_CTRL);
-      g_fw_dbg7 = rtw_r32(REG_FW_DBG7);
+      g88_mcufw = rtw_r32(REG_MCUFW_CTRL);
+      g88_fw_dbg7 = rtw_r32(REG_FW_DBG7);
       if (n >= 250) {
-         g_fw_err = 7;                          /* FW_DBG7 & 0xFFFFFF00 == 0xFAAAAA00: invalid key             */
+         g88_fw_err = 7;                          /* FW_DBG7 & 0xFFFFFF00 == 0xFAAAAA00: invalid key             */
          return -7;
       }
    }
    r88_trx_setup();                             /* reset descriptors and indexes (rtw_hci_setup)               */
-   g_h2c_box = 0;
-   g_h2c_seq = 0;
+   g88_h2c_box = 0;
+   g88_h2c_seq = 0;
    h2c_cmd(0x000001D1UL, 0UL);                  /* rtw_fw_set_recover_bt_device (8821C on PCIe)                */
-   g_fw_err = 0;
+   g88_fw_err = 0;
    return 0;
 }
 
@@ -404,8 +388,8 @@ static void efuse_read(void)
    USHORT p = 0, i, blk, w, li;
    UCHAR  wen;
 
-   for (i = 0; i < 512; i++) g_ef[i] = 0xFF;
-   g_ef_ok = 0;
+   for (i = 0; i < 512; i++) g88_ef[i] = 0xFF;
+   g88_ef_ok = 0;
    w32_mask(REG_LDO_EFUSE_CTRL, 0x00000300UL, 0UL);   /* WiFi bank                                            */
    w8_clr(REG_LDO_EFUSE_CTRL + 3, 0x80);              /* cfg_ldo25(false)                                     */
    while (p + 1 < 512 - 96) {                          /* physical size - protected size                       */
@@ -430,25 +414,25 @@ static void efuse_read(void)
             return;
          if (ef_byte(p, &b0) || ef_byte((USHORT)(p + 1), &b1))
             return;
-         g_ef[li] = b0;
-         g_ef[li + 1] = b1;
+         g88_ef[li] = b0;
+         g88_ef[li + 1] = b1;
          p += 2;
       }
    }
-   g_ef_ok = 1;
-   g_rfe = (UCHAR)(g_ef[0xCA] & 0x1F);
-   g_pkg1 = (UCHAR)((g_ef[0xCA] & 0x20) ? 1 : 0);
-   if (g_ef[0xCA] == 0xFF) { g_rfe = 0; g_pkg1 = 0; }
-   g_rfe_btg = (UCHAR)(g_rfe == 2 || g_rfe == 4 || g_rfe == 7 || g_rfe == 0x0A || g_rfe == 0x0C || g_rfe == 0x0F);
-   g_xtal = (UCHAR)(g_ef[0xB9] == 0xFF ? 0 : g_ef[0xB9]);
-   g_thermal = g_ef[0xBA];
-   g_boardopt = (UCHAR)(g_ef[0xC1] == 0xFF ? 0 : g_ef[0xC1]);
-   g_btset = g_ef[0xC3];
-   g_swing2g = (UCHAR)(g_ef[0xC6] == 0xFF ? 0 : g_ef[0xC6]);
-   g_swing5g = (UCHAR)(g_ef[0xC7] == 0xFF ? 0 : g_ef[0xC7]);
-   if (!(g_ef[0xD0] & 1) && (g_ef[0xD0] & g_ef[0xD1] & g_ef[0xD2] & g_ef[0xD3] & g_ef[0xD4] & g_ef[0xD5]) != 0xFF)
+   g88_ef_ok = 1;
+   g88_rfe = (UCHAR)(g88_ef[0xCA] & 0x1F);
+   g88_pkg1 = (UCHAR)((g88_ef[0xCA] & 0x20) ? 1 : 0);
+   if (g88_ef[0xCA] == 0xFF) { g88_rfe = 0; g88_pkg1 = 0; }
+   g88_rfe_btg = (UCHAR)(g88_rfe == 2 || g88_rfe == 4 || g88_rfe == 7 || g88_rfe == 0x0A || g88_rfe == 0x0C || g88_rfe == 0x0F);
+   g88_xtal = (UCHAR)(g88_ef[0xB9] == 0xFF ? 0 : g88_ef[0xB9]);
+   g88_thermal = g88_ef[0xBA];
+   g88_boardopt = (UCHAR)(g88_ef[0xC1] == 0xFF ? 0 : g88_ef[0xC1]);
+   g88_btset = g88_ef[0xC3];
+   g88_swing2g = (UCHAR)(g88_ef[0xC6] == 0xFF ? 0 : g88_ef[0xC6]);
+   g88_swing5g = (UCHAR)(g88_ef[0xC7] == 0xFF ? 0 : g88_ef[0xC7]);
+   if (!(g88_ef[0xD0] & 1) && (g88_ef[0xD0] & g88_ef[0xD1] & g88_ef[0xD2] & g88_ef[0xD3] & g88_ef[0xD4] & g88_ef[0xD5]) != 0xFF)
       for (i = 0; i < 6; i++)
-         g_hw_mac[i] = g_ef[0xD0 + i];         /* struct rtw8821ce_efuse: mac_addr at 0xD0                     */
+         g_hw_mac[i] = g88_ef[0xD0 + i];         /* struct rtw8821ce_efuse: mac_addr at 0xD0                     */
 }
 
 /* ---- MAC set-up (mac.c rtw_mac_init) ------------------------------------------------------------------------ */
@@ -464,7 +448,7 @@ static int mac_init(void)
    rtw_w32(REG_H2CQ_CSR, 0x80000000UL);
    /* priority_queue_cfg: 512 pages of 128 bytes; 52 reserved (driver 8, H2C extra info 24, static info 8, H2C queue 8,
     * firmware TX buffer 4) from page 460; page_table_8821c[1]: high 16, normal 16, low 16, extra 14, gap 1 */
-   g_rsvd_boundary = 460;
+   g88_rsvd_boundary = 460;
    rtw_w16(REG_FIFOPAGE_INFO_1, 16);
    rtw_w16(REG_FIFOPAGE_INFO_2, 16);
    rtw_w16(REG_FIFOPAGE_INFO_3, 16);
@@ -478,7 +462,7 @@ static int mac_init(void)
    rtw_w16(REG_BCNQ1_BDNY_V1, 460);
    rtw_w32(REG_RXFF_BNDY, 16384UL - 256 - 1);   /* rxff_size - C2H_PKT_BUF - 1                                  */
    w8_set(REG_AUTO_LLT_V1, 0x01);               /* BIT_AUTO_INIT_LLT_V1                                         */
-   if (!hw_ready(REG_AUTO_LLT_V1, 0x00000001UL, 0UL))
+   if (!r88_hw_ready(REG_AUTO_LLT_V1, 0x00000001UL, 0UL))
       return -1;
    rtw_w8(REG_CR + 3, 0);
    /* init_h2c: the H2C queue in pages 500..507 */
@@ -550,19 +534,19 @@ static void ltecoex_mask(USHORT off, ULONG mask, ULONG val)
    if (ltecoex_read(off, &v))
       return;
    while (m && !(m & 1UL)) {
-      m = shr1(m);
-      val = shl1(val);
+      m = r88_shr1(m);
+      val = r88_shl1(val);
    }
    ltecoex_write(off, (v & ~mask) | (val & mask));
 }
 
 static void coex_ant_switch_wlg(void)            /* rtw8821c_coex_cfg_ant_switch(BBSW, WLG)                     */
 {
-   UCHAR pol = (UCHAR)(g_rfe == 3 || g_rfe == 11 || g_rfe == 4 || g_rfe == 12);
-   UCHAR wlg_at_btg = (UCHAR)(g_rfe == 2 || g_rfe == 10 || g_rfe == 7 || g_rfe == 15 || g_rfe == 4 || g_rfe == 12);
+   UCHAR pol = (UCHAR)(g88_rfe == 3 || g88_rfe == 11 || g88_rfe == 4 || g88_rfe == 12);
+   UCHAR wlg_at_btg = (UCHAR)(g88_rfe == 2 || g88_rfe == 10 || g88_rfe == 7 || g88_rfe == 15 || g88_rfe == 4 || g88_rfe == 12);
    UCHAR rv;
 
-   if (g_rfe == 5 || g_rfe == 13 || g_rfe == 6 || g_rfe == 14)
+   if (g88_rfe == 5 || g88_rfe == 13 || g88_rfe == 6 || g88_rfe == 14)
       return;                                   /* no antenna switch on the board                               */
    w32_clr(REG_LED_CFG, 0x00800000UL);          /* BIT_DPDT_SEL_EN                                              */
    w32_set(REG_LED_CFG, 0x01000000UL);          /* BIT_DPDT_WL_SEL                                              */
@@ -571,7 +555,7 @@ static void coex_ant_switch_wlg(void)            /* rtw8821c_coex_cfg_ant_switch
       if (pol)
          rv = 0x2;                              /* COEX_SWITCH_TO_WLA with inverted polarity                    */
       else
-         rv = (UCHAR)((g_rfe != 4 && g_rfe != 2) ? 0x3 : 0x2);   /* COEX_SWITCH_TO_WLG_BT                       */
+         rv = (UCHAR)((g88_rfe != 4 && g88_rfe != 2) ? 0x3 : 0x2);   /* COEX_SWITCH_TO_WLG_BT                       */
    } else
       rv = (UCHAR)(pol ? 0x1 : 0x2);            /* COEX_SWITCH_TO_WLG                                           */
    w32_mask(0x0CB4, 0xF0000000UL, rv);
@@ -606,7 +590,7 @@ static void coex_init(void)
    w8_set(REG_SYS_SDIO_CTRL + 3, 0x04);         /* BIT_LTE_MUX_CTRL_PATH >> 24                                  */
    coex_ant_switch_wlg();
    rtw_w16(REG_WIFI_BT_INFO, 0x8003);           /* scoreboard: active | on/off, BIT_BT_INT_EN                   */
-   if (g_btset & 0x01) {                        /* shared antenna: coex table case 1                            */
+   if (g88_btset & 0x01) {                        /* shared antenna: coex table case 1                            */
       rtw_w32(REG_BT_COEX_TABLE0, 0x55555555UL);
       rtw_w32(REG_BT_COEX_TABLE1, 0x55555555UL);
       rtw_w32(REG_BT_COEX_BRK, 0xF0FFFFFFUL);
@@ -616,7 +600,7 @@ static void coex_init(void)
 /* ---- bring-up ----------------------------------------------------------------------------------------------- */
 static void step(USHORT s)
 {
-   g_r88_step = s;
+   g88_step = s;
    g_hw_state = s;
    tcom('{'); th8((UCHAR)s); tcom('}');
 }
@@ -625,7 +609,7 @@ static int fail(const char *what, ULONG v)
 {
    dd_err(what, v);
    g_hw_failed = 1;
-   g_trx_on = 0;
+   g88_trx_on = 0;
    return -1;
 }
 
@@ -655,7 +639,7 @@ static void pcie_cfg(void)
    }
 }
 
-int hw_up(void)
+static int r88_hw_up(void)
 {
    static UCHAR body[8];
    USHORT i;
@@ -663,7 +647,7 @@ int hw_up(void)
 
    g_hw_failed = 0;
    g_hw_ready = 0;
-   g_trx_on = 0;
+   g88_trx_on = 0;
    step(1);
    if (!g_fwblob.done)
       return fail("the firmware file has not been written to the device", 0UL);
@@ -680,18 +664,18 @@ int hw_up(void)
    g_syscfg = rtw_r32(REG_SYS_CFG1);
    if (g_syscfg == 0UL || g_syscfg == 0xFFFFFFFFUL)
       return fail("the adapter does not answer (REG_SYS_CFG1)", g_syscfg);
-   g_cut = (UCHAR)((LO16(g_syscfg) >> 12) & 0x0F);
+   g88_cut = (UCHAR)((LO16(g_syscfg) >> 12) & 0x0F);
    pcie_cfg();
    step(4);
    r88_trx_setup();
    if (mac_power_on())
-      return fail("MAC power-on failed (power sequence entry)", (ULONG)g_pwr_fail);
+      return fail("MAC power-on failed (power sequence entry)", (ULONG)g88_pwr_fail);
    step(5);
-   g_trx_on = 1;                                /* the beacon ring carries the firmware                         */
+   g88_trx_on = 1;                                /* the beacon ring carries the firmware                         */
    rc = fw_download();
-   g_trx_on = 0;
+   g88_trx_on = 0;
    if (rc)
-      return fail("firmware download failed (FWERR in the status)", (ULONG)g_fw_err);
+      return fail("firmware download failed (FWERR in the status)", (ULONG)g88_fw_err);
    step(6);
    efuse_read();
    if (!g_cfgmac && (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2] | g_hw_mac[3] | g_hw_mac[4] | g_hw_mac[5])) {
@@ -702,7 +686,7 @@ int hw_up(void)
       else
          g_mac_late = 1;
    }
-   if (g_rfe != 0 && g_rfe != 2 && g_rfe != 4 && g_rfe != 6)
+   if (g88_rfe != 0 && g88_rfe != 2 && g88_rfe != 4 && g88_rfe != 6)
       tstr("[r88: RFE type not supported by Linux either; default tables]");
    step(7);
    if ((rc = mac_init()) != 0)
@@ -710,16 +694,16 @@ int hw_up(void)
    step(8);
    r88_phy_set_param();
    r88_set_channel(1);
-   g_curch = 1;
+   g88_curch = 1;
    step(9);
-   g_trx_on = 1;
+   g88_trx_on = 1;
    r88_irq_enable();                            /* rtw_hci_start                                                */
    fmemset((UCHAR FAR *)body, 0, sizeof(body));
    body[2] = (UCHAR)(508 - 460);                /* general info: firmware TX boundary                          */
    h2c_pkt(0x0D, (UCHAR FAR *)body, 4);
-   body[0] = g_rfe;                             /* PHYDM info: RFE, RF type 1T1R (4), cut, antennas A / A       */
+   body[0] = g88_rfe;                             /* PHYDM info: RFE, RF type 1T1R (4), cut, antennas A / A       */
    body[1] = 4;
-   body[2] = g_cut;
+   body[2] = g88_cut;
    body[3] = 0x11;
    h2c_pkt(0x11, (UCHAR FAR *)body, 8);
    coex_init();
@@ -736,11 +720,11 @@ int hw_up(void)
    r88_sta_reset();
    step(0x64);
    g_hw_ready = 1;
-   tstr("[r88: ready, firmware "); th16(g_fw_ver); tcom('.'); th8((UCHAR)g_fw_sub); tstr("]"); tnl();
+   tstr("[r88: ready, firmware "); th16(g88_fw_ver); tcom('.'); th8((UCHAR)g88_fw_sub); tstr("]"); tnl();
    return 0;
 }
 
-void hw_down(void)
+static void r88_hw_down(void)
 {
    if (!g_hw_ready && !g_hw_state)
       return;
@@ -748,7 +732,7 @@ void hw_down(void)
       sta_leave();
    g_hw_ready = 0;
    r88_irq_disable();
-   g_trx_on = 0;
+   g88_trx_on = 0;
    if (g_nbarsel) {
       rtw_w16(REG_WIFI_BT_INFO, 0x8000);        /* rtw_coex_power_off_setting                                   */
       power_switch(0);
@@ -757,37 +741,37 @@ void hw_down(void)
 }
 
 /* ---- status ---------------------------------------------------------------------------------------------------- */
-void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
+static void r88_hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
 {
-   ps("R88 step="); ph(g_r88_step, 2); ps(" warm="); ph(g_was_on, 1); ps(" SYSCFG1="); ph(g_syscfg, 8);
-   ps(" cut="); ph(g_cut, 1); ps(" pwrfail="); ph(g_pwr_fail, 2); nl();
-   ps("FW ver="); ph(g_fw_ver, 4); ps(" sub="); ph(g_fw_sub, 2); ps(" h2cfmt="); ph(g_fw_h2cfmt, 4);
-   ps(" FWERR="); ph(g_fw_err, 1); ps(" MCUFW="); ph(g_mcufw, 8); ps(" FWDBG7="); ph(g_fw_dbg7, 8);
-   ps(" H2CBUSY="); ph(g_h2c_busy, 4); ps(" H2CSEQ="); ph(g_h2c_seq, 4); nl();
-   ps("EFUSE ok="); ph(g_ef_ok, 1); ps(" rfe="); ph(g_rfe, 2); ps(" pkg1="); ph(g_pkg1, 1); ps(" btg="); ph(g_rfe_btg, 1);
-   ps(" tables="); ph(g_tblvar, 1); ps(" xtal="); ph(g_xtal, 2); ps(" board="); ph(g_boardopt, 2); ps(" bt="); ph(g_btset, 2);
-   ps(" swing="); ph(g_swing2g, 2); ph(g_swing5g, 2); ps(" thermal="); ph(g_thermal, 2); ps(" ant="); ph(g_ant_ok, 1); nl();
-   ps("PHY ch="); ph(g_channel, 2); ps(" width="); ph(g_bw, 1); ps(" (0 20, 1 40, 2 80 MHz)"); ps(" band="); ph(g_band, 1); ps(" igi="); ph(g_igi, 2);
-   ps(" txp cck/ofdm/ht="); ph(g_txp_cck, 2); ps("/"); ph(g_txp_ofdm, 2); ps("/"); ph(g_txp_ht, 2);
-   ps(" IQK mode="); ph(g_iqk_mode, 1); ps(" n="); ph(g_iqk_n, 4); ps(" ok="); ph(g_iqk_ok, 4); ps(" ms="); ph(g_iqk_ms, 4); nl();
+   ps("R88 step="); ph(g88_step, 2); ps(" warm="); ph(g_was_on, 1); ps(" SYSCFG1="); ph(g_syscfg, 8);
+   ps(" cut="); ph(g88_cut, 1); ps(" pwrfail="); ph(g88_pwr_fail, 2); nl();
+   ps("FW ver="); ph(g88_fw_ver, 4); ps(" sub="); ph(g88_fw_sub, 2); ps(" h2cfmt="); ph(g88_fw_h2cfmt, 4);
+   ps(" FWERR="); ph(g88_fw_err, 1); ps(" MCUFW="); ph(g88_mcufw, 8); ps(" FWDBG7="); ph(g88_fw_dbg7, 8);
+   ps(" H2CBUSY="); ph(g88_h2c_busy, 4); ps(" H2CSEQ="); ph(g88_h2c_seq, 4); nl();
+   ps("EFUSE ok="); ph(g88_ef_ok, 1); ps(" rfe="); ph(g88_rfe, 2); ps(" pkg1="); ph(g88_pkg1, 1); ps(" btg="); ph(g88_rfe_btg, 1);
+   ps(" tables="); ph(g88_tblvar, 1); ps(" xtal="); ph(g88_xtal, 2); ps(" board="); ph(g88_boardopt, 2); ps(" bt="); ph(g88_btset, 2);
+   ps(" swing="); ph(g88_swing2g, 2); ph(g88_swing5g, 2); ps(" thermal="); ph(g88_thermal, 2); ps(" ant="); ph(g_ant_ok, 1); nl();
+   ps("PHY ch="); ph(g88_channel, 2); ps(" width="); ph(g88_bw, 1); ps(" (0 20, 1 40, 2 80 MHz)"); ps(" band="); ph(g88_band, 1); ps(" igi="); ph(g88_igi, 2);
+   ps(" txp cck/ofdm/ht="); ph(g88_txp_cck, 2); ps("/"); ph(g88_txp_ofdm, 2); ps("/"); ph(g88_txp_ht, 2);
+   ps(" IQK mode="); ph(g88_iqk_mode, 1); ps(" n="); ph(g88_iqk_n, 4); ps(" ok="); ph(g88_iqk_ok, 4); ps(" ms="); ph(g88_iqk_ms, 4); nl();
    ps("REGS CR="); ph(g_nbarsel ? rtw_r32(REG_CR) : 0UL, 8); ps(" RCR="); ph(g_nbarsel ? rtw_r32(REG_RCR) : 0UL, 8);
    ps(" HIMR0="); ph(g_nbarsel ? rtw_r32(REG_HIMR0) : 0UL, 8); ps(" HISR0="); ph(g_nbarsel ? rtw_r32(REG_HISR0) : 0UL, 8);
    ps(" PCICTRL="); ph(g_nbarsel ? rtw_r32(RTK_PCI_CTRL) : 0UL, 8); ps(" RXBDIDX="); ph(g_nbarsel ? rtw_r32(RXBD_IDX_MPDUQ) : 0UL, 8);
    ps(" BEIDX="); ph(g_nbarsel ? rtw_r32(TXBD_IDX_BEQ) : 0UL, 8); ps(" MGIDX="); ph(g_nbarsel ? rtw_r32(TXBD_IDX_MGMTQ) : 0UL, 8); nl();
-   ps("TRX on="); ph(g_trx_on, 1); ps(" rxrp="); ph(r88_trx_state(0), 2); ps(" rxwp="); ph(g_nbarsel ? r88_trx_state(5) : 0, 2);
+   ps("TRX on="); ph(g88_trx_on, 1); ps(" rxrp="); ph(r88_trx_state(0), 2); ps(" rxwp="); ph(g_nbarsel ? r88_trx_state(5) : 0, 2);
    ps(" bewp="); ph(r88_trx_state(1), 2); ps(" mgwp="); ph(r88_trx_state(2), 2); ps(" h2cwp="); ph(r88_trx_state(3), 2);
-   ps(" masked="); ph(r88_trx_state(4), 1); ps(" svc="); ph(g_svc_runs, 4); ps(" isr0/1="); ph(g_isr0, 8); ps("/"); ph(g_isr1, 8); nl();
-   ps("RX frames="); ph(g_rx_frames, 4); ps(" crc="); ph(g_rx_crc, 4); ps(" c2h="); ph(g_rx_c2h, 4); ps(" big="); ph(g_rx_big, 4);
-   ps(" rdu="); ph(g_rx_rdu, 4); ps(" rate="); ph(g_rx_rate, 2); nl();
-   ps("RXRATE cck="); ph(g_rx_hist[0], 4); ps(" 6/9="); ph(g_rx_hist[1], 4); ps(" 12/18="); ph(g_rx_hist[2], 4);
-   ps(" 24/36="); ph(g_rx_hist[3], 4); ps(" 48/54="); ph(g_rx_hist[4], 4); ps(" mcs0-3="); ph(g_rx_hist[5], 4);
-   ps(" mcs4-6="); ph(g_rx_hist[6], 4); ps(" mcs7="); ph(g_rx_hist[7], 4); ps(" mcs8-15="); ph(g_rx_hist[8], 4); ps(" vht="); ph(g_rx_hist[9], 4);
-   ps(" bw20/40/80="); ph(g_rx_bw[0], 4); ps("/"); ph(g_rx_bw[1], 4); ps("/"); ph(g_rx_bw[2], 4);
-   ps(" longest="); ph(g_rx_max, 4); ps(" rxfifo-overflow="); ph(g_rx_fovw, 4); ps(" txfifo-overflow="); ph(g_tx_fovw, 4); nl();
-   ps("TX be="); ph(g_tx_ok[0], 4); ps(" mgmt="); ph(g_tx_ok[1], 4); ps(" h2c="); ph(g_tx_ok[2], 4);
-   ps(" full be/mgmt/h2c="); ph(g_tx_full[0], 4); ps("/"); ph(g_tx_full[1], 4); ps("/"); ph(g_tx_full[2], 4);
-   ps(" rate="); ph(g_txrate_auto ? 0xFF : g_txrate, 2); ps(" ctl="); ph(g_ctlrate, 2);
-   ps(" keys p/g/dup="); ph(g_keys_p, 2); ph(g_keys_g, 2); ph(g_keys_dup, 2); ps(" scans="); ph(g_scan_n, 4); nl();
+   ps(" masked="); ph(r88_trx_state(4), 1); ps(" svc="); ph(g88_svc_runs, 4); ps(" isr0/1="); ph(g88_isr0, 8); ps("/"); ph(g88_isr1, 8); nl();
+   ps("RX frames="); ph(g88_rx_frames, 4); ps(" crc="); ph(g88_rx_crc, 4); ps(" c2h="); ph(g88_rx_c2h, 4); ps(" big="); ph(g88_rx_big, 4);
+   ps(" rdu="); ph(g88_rx_rdu, 4); ps(" rate="); ph(g88_rx_rate, 2); nl();
+   ps("RXRATE cck="); ph(g88_rx_hist[0], 4); ps(" 6/9="); ph(g88_rx_hist[1], 4); ps(" 12/18="); ph(g88_rx_hist[2], 4);
+   ps(" 24/36="); ph(g88_rx_hist[3], 4); ps(" 48/54="); ph(g88_rx_hist[4], 4); ps(" mcs0-3="); ph(g88_rx_hist[5], 4);
+   ps(" mcs4-6="); ph(g88_rx_hist[6], 4); ps(" mcs7="); ph(g88_rx_hist[7], 4); ps(" mcs8-15="); ph(g88_rx_hist[8], 4); ps(" vht="); ph(g88_rx_hist[9], 4);
+   ps(" bw20/40/80="); ph(g88_rx_bw[0], 4); ps("/"); ph(g88_rx_bw[1], 4); ps("/"); ph(g88_rx_bw[2], 4);
+   ps(" longest="); ph(g88_rx_max, 4); ps(" rxfifo-overflow="); ph(g88_rx_fovw, 4); ps(" txfifo-overflow="); ph(g88_tx_fovw, 4); nl();
+   ps("TX be="); ph(g88_tx_ok[0], 4); ps(" mgmt="); ph(g88_tx_ok[1], 4); ps(" h2c="); ph(g88_tx_ok[2], 4);
+   ps(" full be/mgmt/h2c="); ph(g88_tx_full[0], 4); ps("/"); ph(g88_tx_full[1], 4); ps("/"); ph(g88_tx_full[2], 4);
+   ps(" rate="); ph(g88_txrate_auto ? 0xFF : g88_txrate, 2); ps(" ctl="); ph(g88_ctlrate, 2);
+   ps(" keys p/g/dup="); ph(g88_keys_p, 2); ph(g88_keys_g, 2); ph(g88_keys_dup, 2); ps(" scans="); ph(g88_scan_n, 4); nl();
 }
 
 /* ---- debug commands -------------------------------------------------------------------------------------------- */
@@ -824,7 +808,7 @@ static int is(char *c, const char *w)
    return *c == ' ' || *c == 0;
 }
 
-int hw_cmd(char *c)
+static int r88_hw_cmd(char *c)
 {
    static char *p;
    ULONG  a, v;
@@ -843,26 +827,51 @@ int hw_cmd(char *c)
       tstr("[r1 "); th16((USHORT)a); tcom('='); th8(rtw_r8((USHORT)a)); tcom(']'); tnl();
    } else if (is(c, "rf")) {
       a = hexv(&p);
-      if (*skip(p)) { v = hexv(&p); rf_write((UCHAR)a, v); }
-      tstr("[rf "); th8((UCHAR)a); tcom('='); th32(rf_read((UCHAR)a)); tcom(']'); tnl();
+      if (*skip(p)) { v = hexv(&p); r88_rf_write((UCHAR)a, v); }
+      tstr("[rf "); th8((UCHAR)a); tcom('='); th32(r88_rf_read((UCHAR)a)); tcom(']'); tnl();
    } else if (is(c, "ch")) {
-      if (g_hw_ready && !g_joined) { v = hexv(&p); r88_set_channel((UCHAR)v); g_curch = (UCHAR)v; }
+      if (g_hw_ready && !g_joined) { v = hexv(&p); r88_set_channel((UCHAR)v); g88_curch = (UCHAR)v; }
    } else if (is(c, "iqk")) {
-      g_iqk_mode = (UCHAR)hexv(&p);
+      g88_iqk_mode = (UCHAR)hexv(&p);
       if (g_hw_ready) r88_iqk();
    } else if (is(c, "dig")) {
       v = hexv(&p);
-      g_dig_auto = (UCHAR)(v == 0);
+      g88_dig_auto = (UCHAR)(v == 0);
       if (v) r88_dig_set((UCHAR)v);
    } else if (is(c, "rate")) {
       v = hexv(&p);
-      g_txrate_auto = (UCHAR)(v == 0xFF);
-      if (v != 0xFF) g_txrate = (UCHAR)v;
+      g88_txrate_auto = (UCHAR)(v == 0xFF);
+      if (v != 0xFF) g88_txrate = (UCHAR)v;
    } else if (is(c, "ctl")) {
-      g_ctlrate = (UCHAR)hexv(&p);
+      g88_ctlrate = (UCHAR)hexv(&p);
    } else if (is(c, "down")) {
-      hw_down();
+      r88_hw_down();
    } else
       return 0;
    return 1;
 }
+
+const hw_ops_t g_r88_ops = {
+   r88_hw_pci_match,
+   r88_hw_name,
+   r88_hw_fw_name,
+   r88_hw_fw_is_mine,
+   r88_hw_up,
+   r88_hw_down,
+   r88_hw_service,
+   r88_hw_wait,
+   r88_hw_irq,
+   r88_hw_hook,
+   r88_hw_status,
+   r88_hw_cmd,
+   r88_hw_scan,
+   r88_hw_chan_vht80,
+   r88_hw_chan_ht40,
+   r88_hw_join_prepare,
+   r88_hw_join_complete,
+   r88_hw_leave,
+   r88_hw_mgmt_tx,
+   r88_hw_key_set,
+   r88_hw_key_clear,
+   r88_hw_data_tx
+};

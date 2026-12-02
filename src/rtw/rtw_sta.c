@@ -21,7 +21,6 @@ UCHAR  g_curch = 1;
 UCHAR  g_ctlrate;                           /* handshake / ARP / DHCP frames: 0 = the band's lowest rate           */
 UCHAR  g_txrate = 8, g_txrate_auto = 1;
 USHORT g_keys_p, g_keys_g, g_keys_dup, g_scan_n;
-UCHAR  g_hw_nss = 1;                        /* one spatial stream (1T1R)                                         */
 
 static USHORT g_pn[3];                      /* TX packet number: PN1:PN0, PN3:PN2, PN5:PN4                        */
 static UCHAR  g_ptk_last[16];
@@ -130,7 +129,7 @@ void rtw_keys_reset(UCHAR secure)
    pn_reset();
 }
 
-int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
+int rtw_hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
 {
    static UCHAR k[16], nomac[6];
    USHORT i;
@@ -159,7 +158,7 @@ int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
    return 0;
 }
 
-int hw_key_clear(USHORT pairwise, UCHAR idx)
+int rtw_hw_key_clear(USHORT pairwise, UCHAR idx)
 {
    static UCHAR nomac[6];
 
@@ -172,7 +171,7 @@ int hw_key_clear(USHORT pairwise, UCHAR idx)
 }
 
 /* ---- frames ------------------------------------------------------------------------------------------------------ */
-int hw_mgmt_tx(UCHAR FAR *f, USHORT len)
+int rtw_hw_mgmt_tx(UCHAR FAR *f, USHORT len)
 {
    USHORT fl = TXF_RPT;
 
@@ -185,7 +184,7 @@ int hw_mgmt_tx(UCHAR FAR *f, USHORT len)
 
 /* Runs under the station's transmit lock with interrupts off (wlan/sta.c tx_eth), so the packet number and the ring
  * entry are taken in one step and frames cannot overtake each other. */
-int hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags)
+int rtw_hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags)
 {
    static UCHAR iv[8];
    USHORT tf = 0;
@@ -250,10 +249,10 @@ static void tx_probe(UCHAR ch)
       for (i = 0; i < 4; i++) f[n++] = x24[i];
       f[n++] = 3; f[n++] = 1; f[n++] = ch;               /* DS parameter set                                 */
    }
-   hw_mgmt_tx((UCHAR FAR *)f, n);
+   rtw_hw_mgmt_tx((UCHAR FAR *)f, n);
 }
 
-int hw_scan(void)
+int rtw_hw_scan(void)
 {
    USHORT i;
    UCHAR  ch;
@@ -269,7 +268,7 @@ int hw_scan(void)
       ch = g_chlist[i];
       rtw_set_channel(ch);
       g_curch = ch;
-      hw_service();                                     /* frames still queued from the previous channel    */
+      rtw_hw_service();                                 /* frames still queued from the previous channel    */
       if (!ch_passive(ch)) {
          dd_msleep(5);
          tx_probe(ch);
@@ -278,7 +277,7 @@ int hw_scan(void)
          ULONG t0 = dd_ms();
 
          while ((long)(dd_ms() - t0) < (long)(ch_passive(ch) ? 170 : 110)) {   /* a passive channel needs a full beacon interval and more */
-            hw_service();
+            rtw_hw_service();
             dd_msleep(4);
          }
       }
@@ -288,10 +287,10 @@ int hw_scan(void)
 }
 
 /* ---- join --------------------------------------------------------------------------------------------------------- */
-int hw_chan_ht40(UCHAR ch)  { (void)ch; return 0; }      /* 20 MHz only (as the RTL8821AU driver)             */
-int hw_chan_vht80(UCHAR ch) { (void)ch; return 0; }
+int rtw_hw_chan_ht40(UCHAR ch)  { (void)ch; return 0; }      /* 20 MHz only (as the RTL8821AU driver)             */
+int rtw_hw_chan_vht80(UCHAR ch) { (void)ch; return 0; }
 
-int hw_join_prepare(struct net_s *n)
+int rtw_hw_join_prepare(struct net_s *n)
 {
    USHORT i;
 
@@ -310,7 +309,7 @@ int hw_join_prepare(struct net_s *n)
    return 0;
 }
 
-int hw_join_complete(void)
+int rtw_hw_join_complete(void)
 {
    USHORT i;
 
@@ -324,7 +323,7 @@ int hw_join_complete(void)
    return 0;
 }
 
-void hw_leave(void)
+void rtw_hw_leave(void)
 {
    USHORT i;
 
@@ -367,14 +366,3 @@ void rtw_link_tick(void)
    if (!seen)
       sta_lost();                                       /* no beacon for 10 s: the AP is gone               */
 }
-
-/* ---- aggregation --------------------------------------------------------------------------------------------------
- * Receive: the MAC answers A-MPDUs with block acks by itself (the RTL8821AU driver accepts ADDBA requests without
- * telling the chip anything); wlan/sta.c reorders. Transmit aggregation is not offered. */
-int    hw_ba_start(UCHAR tid, USHORT ssn, USHORT win) { (void)tid; (void)ssn; (void)win; return 0; }
-int    hw_ba_stop(UCHAR tid)                         { (void)tid; return 0; }
-int    hw_txagg_active(void)                          { return 0; }
-int    hw_txagg_ok(void)                              { return 0; }
-USHORT hw_qos_sn(void)                                { return 0; }
-void   hw_txagg_offer(UCHAR tid, USHORT win)          { (void)tid; (void)win; }
-void   hw_txagg_stop(UCHAR tid)                       { (void)tid; }

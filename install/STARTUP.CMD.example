@@ -1,0 +1,14 @@
+@echo off
+rem STARTUP.CMD lines for RTL8821.OS2 (unified Realtek RTL8821AE / RTL8821CE PCIe WiFi driver).
+rem The driver cannot read files during boot, so the firmware is copied into it once per boot:
+rem   RTL8821AE (PCI 10EC:8821):          RTL8821AE.FW (rtlwifi/rtl8821aefw_29.bin, 28 KB)
+rem   RTL8821CE (PCI 10EC:C821 / B821):   RTL8821CE.FW (rtw88/rtw8821c_fw.bin, 136 KB)
+rem You can keep only the line for your card, or keep both lines: the driver recognises which
+rem chipset is installed and cleanly ignores the firmware image for the other chipset.
+if exist C:\IBMCOM\MACS\RTL8821AE.FW copy /b C:\IBMCOM\MACS\RTL8821AE.FW \DEV\WRND32$ > nul
+if exist C:\IBMCOM\MACS\RTL8821CE.FW copy /b C:\IBMCOM\MACS\RTL8821CE.FW \DEV\WRND32$ > nul
+rem The adapter starts as soon as its firmware is in (a second or two), so the driver knows its
+rem real MAC before the protocol stack binds. Keep these lines BEFORE anything that runs NETBIND /
+rem LAN start, and before the Wireless LAN Monitor.
+rem To retry a failed start:      echo up > \DEV\WRND32$
+rem The state at any time:        copy \DEV\WRND32$ con

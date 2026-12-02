@@ -1,56 +1,38 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * drv.h - OS/2 services shared by every module of the driver: trace, clock, PCI and MMIO, DMA memory,
- * firmware blobs, the NDIS MAC and the GenMAC device.
- *
- * The OS/2 side (strategy routine, NDIS MAC, GenMAC OID device, DevHelp glue) comes from the QCA6174 driver
- * (github.com/psmedley/qca6174), which adapted it from the OS2World RTL88EU driver (GPL-2.0-only).
- *
- * Compiler constraints (16-bit Open Watcom, no C runtime): no 32-bit multiply, divide or variable shift;
- * SS != DS (never pass the address of a stack variable to code that dereferences it DS-relative).
+ * drv.h - OS/2 services shared by every module of the mixed 16/32-bit RTL8821AE/CE driver.
  */
 #ifndef DRV_H
 #define DRV_H
 
 #include "os2dd.h"
 
-/* Two drivers are built from this tree: RTL8821AE.OS2 (back end rtw/, Realtek RTL8821AE) and, with -dR88,
- * RTL8821CE.OS2 (back end rtw88/, Realtek RTL8821CE). Their names differ, nothing else in os2/ and wlan/. */
+#define DRV_NAME        "RTL8821"
+#define DRV_CHIP        "Realtek RTL8821AE / RTL8821CE"
 #define DRV_VERSION     "0.0.11"
-#define DRV_BUILD       "dev"
-#ifdef R88
-#define DRV_NAME        "RTL8821CE"
-#define DRV_CHIP        "Realtek RTL8821CE"
-#define DRV_NIF         "RTL8821CE_NIF"         /* PROTOCOL.INI section, NDIS module name                     */
-#define DRV_NIF_LC      "rtl8821ce_nif"         /* the same in lower case (PROTOCOL.INI parser)                */
-#define DRV_NIF_FILE    "RTL8821CE.NIF"
-#define DRV_DESC        "Realtek RTL8821CE PCIe WLAN (OS/2 native)"   /* NDIS and GenMAC adapter description  */
-#else
-#define DRV_NAME        "RTL8821AE"
-#define DRV_CHIP        "Realtek RTL8821AE"
-#define DRV_NIF         "RTL8821AE_NIF"
-#define DRV_NIF_LC      "rtl8821ae_nif"
-#define DRV_NIF_FILE    "RTL8821AE.NIF"
-#define DRV_DESC        "Realtek RTL8821AE PCIe WLAN (OS/2 native)"
-#endif
+#define DRV_BUILD       "mixed16/32"
+#define DRV_NIF         "RTL8821_NIF"
+#define DRV_NIF_LC      "rtl8821_nif"
+#define DRV_NIF_FILE    "RTL8821.NIF"
+#define DRV_DESC        "Realtek RTL8821AE/CE PCIe WLAN (OS/2 native)"
 
 #ifndef TRACE
-#define TRACE 1                                 /* 1: progress markers and errors on COM1                      */
+#define TRACE 1
 #endif
 
 /* ---- little helpers ---------------------------------------------------------------------------- */
 typedef union { ULONG l; USHORT w[2]; UCHAR b[4]; } U32;
 #define LO16(x)         ((USHORT)(x))
-#define HI16(x)         (((U32 FAR *)&(x))->w[1])          /* x must be an lvalue */
+#define HI16(x)         ((USHORT)(((ULONG)(x)) >> 16))
 
-ULONG  u32_div(ULONG n, ULONG d);               /* n / d without the C runtime (dbg.c)                         */
-void   put16(UCHAR FAR *p, USHORT v);           /* little-endian stores and loads (dbg.c)                      */
-void   put32(UCHAR FAR *p, ULONG v);
-USHORT get16(UCHAR FAR *p);
-ULONG  get32(UCHAR FAR *p);
-void   fmemcpy(UCHAR FAR *d, UCHAR FAR *s, USHORT n);
-void   fmemset(UCHAR FAR *d, UCHAR c, USHORT n);
-int    fmemeq(UCHAR FAR *a, UCHAR FAR *b, USHORT n);
+ULONG  u32_div(ULONG n, ULONG d);
+void   put16(UCHAR *p, USHORT v);
+void   put32(UCHAR *p, ULONG v);
+USHORT get16(UCHAR *p);
+ULONG  get32(UCHAR *p);
+void   fmemcpy(UCHAR *d, UCHAR *s, USHORT n);
+void   fmemset(UCHAR *d, UCHAR c, USHORT n);
+int    fmemeq(UCHAR *a, UCHAR *b, USHORT n);
 
 /* ---- trace (dbg.c) ----------------------------------------------------------------------------- */
 #if TRACE
@@ -58,104 +40,103 @@ int    fmemeq(UCHAR FAR *a, UCHAR FAR *b, USHORT n);
 #else
 #define tcom(c) ((void)(c))
 #endif
-void   tstr(const char *s);                     /* near string in DGROUP                                       */
+void   tstr(const char *s);
 void   th8(UCHAR b);
 void   th16(USHORT w);
 void   th32(ULONG v);
 void   tnl(void);
-void   dd_err(const char *what, ULONG v);       /* "<DRV_NAME>: <what> <v>" on COM1, kept for the status text      */
+void   dd_err(const char *what, ULONG v);
 extern ULONG g_last_err;
 extern char *g_last_err_txt;
 
-void   dd_step(USHORT n);                       /* boot diagnostics: n beeps with /B (strat.c)                  */
+void   dd_step(USHORT n);
 
 /* ---- time (strat.c) ---------------------------------------------------------------------------- */
-ULONG  dd_ms(void);                             /* ms since boot (global information segment)                   */
-void   dd_msleep(USHORT ms);                    /* task time only: ProcBlock with a timeout                      */
+ULONG  dd_ms(void);
+void   dd_msleep(USHORT ms);
 #define dd_udelay(us) dd_iodelay(us)
 
 /* ---- PCI and MMIO (pci.c) ---------------------------------------------------------------------- */
-extern USHORT g_pci_bdf;                        /* bus << 8 | dev << 3 | fn, 0xFFFF = not found                 */
+extern USHORT g_pci_bdf;
 extern USHORT g_pci_ven, g_pci_dev, g_pci_subven, g_pci_subdev;
 extern UCHAR  g_pci_rev, g_pci_irq;
-extern ULONG  g_bar0;                           /* physical address of BAR0                                    */
-extern ULONG  g_bar_len;                        /* bytes of BAR0 that are mapped (set by the chip code)        */
-extern UCHAR  g_bar_cfg;                        /* configuration offset of the register BAR (10h = BAR0)       */
-int    pci_find(void);                          /* 0 = a supported device was found (hw_pci_match)             */
+extern ULONG  g_bar0;
+extern UCHAR  g_bar_cfg;                        /* configuration offset of register BAR (18h = BAR2) */
+extern ULONG  g_bar_len;
+int    pci_find(void);
 ULONG  pci_cfg_rd32(UCHAR reg);
 void   pci_cfg_wr32(UCHAR reg, ULONG v);
 USHORT pci_cfg_rd16(UCHAR reg);
 void   pci_cfg_wr16(UCHAR reg, USHORT v);
-int    pci_enable(void);                        /* memory space + bus master, INTx on, ASPM off                 */
-int    bar_map(void);                           /* GDT selectors over BAR0 (task time)                          */
-ULONG  mmio_rd(ULONG off);                      /* one 32-bit MMIO read of BAR0 + off                           */
+int    pci_enable(void);
+int    bar_map(void);
+ULONG  mmio_rd(ULONG off);
 void   mmio_wr(ULONG off, ULONG v);
-void   mmio_wr8(ULONG off, UCHAR v);            /* one 8-bit MMIO write                                         */
-UCHAR  mmio_rd8(ULONG off);                     /* one 8-bit MMIO read                                          */
-USHORT mmio_rd16(ULONG off);                    /* one 16-bit MMIO read                                         */
-void   mmio_wr16(ULONG off, USHORT v);          /* one 16-bit MMIO write                                        */
+UCHAR  mmio_rd8(ULONG off);
+void   mmio_wr8(ULONG off, UCHAR v);
+USHORT mmio_rd16(ULONG off);
+void   mmio_wr16(ULONG off, USHORT v);
 int    irq_hook(void);
 void   irq_unhook(void);
 void   hook_arm(void);
 int    hook_init(void);
 extern USHORT g_irq_hooked, g_irq_count, g_irq_spurious, g_nbarsel;
 
-/* ---- DMA memory (mem.c) ------------------------------------------------------------------------ *
- * Physically contiguous 64 KB chunks from AllocPhys, each with a permanent GDT selector (allocated at
- * INIT). Small buffers are carved out of them and never freed. A DMA buffer never crosses a chunk.    */
+/* ---- Flat 32-bit DMA & Physical Memory (mem.c) ------------------------------------------------- */
 typedef struct {
-   USHORT sel;                                  /* GDT selector of the chunk                                    */
-   USHORT off;                                  /* offset of the buffer in the chunk                            */
-   ULONG  phys;                                 /* physical (= device) address of the buffer                    */
+   UCHAR *va;                                   /* flat 32-bit virtual address                      */
+   ULONG  phys;                                 /* 32-bit physical (= device DMA) address           */
 } DMA;
-#define DPTR(d)         ((UCHAR FAR *)MAKEP((d).sel, (d).off))
-int    mem_init(void);                          /* INIT: selectors + chunks                                     */
-int    dma_get(USHORT size, DMA *d);            /* 8-byte aligned, zeroed; 0 = ok                               */
-int    dma_get_al(USHORT size, USHORT align, DMA *d);   /* aligned to align (power of 2, <= 4096) in PHYSICAL memory */
-USHORT dma_free_bytes(void);
-ULONG  dma_big(ULONG size);                     /* a larger contiguous block (no mapping); 0 = fail             */
-ULONG  dma_big_al(ULONG size, USHORT align);    /* the same, aligned (power of 2, <= 4096)                      */
-USHORT scr_map(USHORT slot, ULONG phys, USHORT len);   /* scratch selector over phys, returns the selector       */
-#define SCR_A  0                                /* request path (nic_lock): firmware blobs, status text          */
-#define SCR_B  1
-#define SCR_C  2
-#define SCR_RX 3                                /* receive buffers (service path, one CPU at a time)             */
-#define SCR_TX 4                                /* NDIS TransmitChain physical blocks (under g_txsel_lock)       */
-#define SCR_D  5                                /* chip code, request path (firmware copies)                     */
+#define DPTR(d)         ((d).va)
 
-/* Firmware files, written to the device at run time ("copy /b file \DEV\WRND32$"). Kept as a list of
- * 64 KB physical blocks (they need not be contiguous: only the driver reads them). */
-#define BLOB_MAXBLK  64                         /* 4 MB                                                         */
+int    mem_init(void);
+int    dma_get(USHORT size, DMA *d);
+int    dma_get_al(USHORT size, USHORT align, DMA *d);
+USHORT dma_free_bytes(void);
+USHORT dma_nchunks(void);
+USHORT dma_chunk_free(USHORT c);
+int    dma_big_alloc(ULONG size, USHORT align, DMA *d);
+void   dma_big_free(DMA *d);
+void  *phys_ioremap(ULONG phys, ULONG size);    /* task-time temporary physical mapping (KernVMAlloc) */
+void   phys_iounmap(void *va);
+
+/* GDT selectors reserved at INIT for 16-bit NDIS interoperability */
+extern USHORT g_ndis_rx_sel[4];                 /* 4 x 64 KB NDIS ReceiveChain buffers              */
+extern USHORT g_scr_tx_sel;                     /* 1 interrupt-safe scratch selector for ptrType==0 */
+
+/* Firmware blob (up to 4 MB in flat 64 KB KernVMAlloc blocks) */
+#define BLOB_MAXBLK  64
 typedef struct {
    ULONG  len;
    USHORT nblk;
-   USHORT done;                                 /* complete (the writer closed the device)                      */
-   ULONG  blk[BLOB_MAXBLK];
+   USHORT done;
+   UCHAR *blk[BLOB_MAXBLK];
 } BLOB;
 extern BLOB g_fwblob;
-int    blob_write(BLOB *b, ULONG src_phys, USHORT n);   /* append n bytes from physical src; 0 = ok           */
-int    blob_read(BLOB *b, ULONG off, UCHAR FAR *dst, USHORT n);   /* 0 = ok                                 */
+int    blob_write(BLOB *b, ULONG src_phys, USHORT n);
+int    blob_read(BLOB *b, ULONG off, UCHAR *dst, USHORT n);
 ULONG  blob_rd32(BLOB *b, ULONG off);
 void   blob_reset(BLOB *b);
 
 /* ---- NDIS and GenMAC (ndis.c, genmac.c) -------------------------------------------------------- */
 extern USHORT g_lannum;
-extern UCHAR  g_mymac[6];                       /* the address in use (firmware/NVM or PROTOCOL.INI)            */
-extern UCHAR  g_cfgmac;                         /* NETADDRESS was given in PROTOCOL.INI                         */
-void   ndis_find_lan(void);
+extern UCHAR  g_mymac[6];
+extern UCHAR  g_cfgmac;
+extern UCHAR  g_mac_late;                       /* 1 = the stack bound with the placeholder MAC     */
+void   ndis_setup_16(USHORT data16_sel, USHORT off_ndis16);
+void   ndis_set_irq(UCHAR irq);
+void   ndis_set_registered(USHORT ok);
 int    ndis_set_mac(UCHAR *m);
-void   ndis_default_mac(void);                  /* INIT: a usable address for the stack if PROTOCOL.INI has none */
-extern UCHAR  g_mac_late;                       /* 1 = the stack bound with that placeholder; the radio uses it   */
-UCHAR FAR *ndis_rx_get(USHORT *handle);         /* a free NDIS receive buffer (1520 bytes) or NULL              */
-void   ndis_rx_put(USHORT h, USHORT len);       /* queue it for the protocol (delivered from the context hook)  */
+void   ndis_default_mac(void);
+UCHAR *ndis_rx_get(USHORT *handle);
+void   ndis_rx_put(USHORT h, USHORT len);
 void   ndis_hook_deliver(void);
-USHORT ndis_init(void);
-void   dd_genmac_ioctl(RP_GENIOCTL FAR *rp);
+void   dd_genmac_ioctl(RP_GENIOCTL *rp);
 void   dd_shutdown(void);
 void   nic_lock(void);
 void   nic_unlock(void);
 
-/* ---- device writes: firmware upload and debug commands (dbg.c) -------------------------------- */
+/* ---- device read/write (dbg.c) ---------------------------------------------------------------- */
 void   dd_dev_open(USHORT sfn);
 void   dd_dev_close(USHORT sfn);
 void   dd_dev_write(USHORT sfn, ULONG phys, USHORT n);

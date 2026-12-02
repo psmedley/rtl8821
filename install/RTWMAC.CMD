@@ -1,11 +1,11 @@
 /* RTWMAC.CMD - one-time helper: copy the adapter's real MAC into PROTOCOL.INI as NETADDRESS
-   (RTL8821AE or RTL8821CE driver: the section is taken from the DRIVER= line of the status text).
+   (RTL8821 unified driver: the section is taken from the DRIVER= line of the status text).
    Run it after the firmware file was copied and the adapter is READY (the status text shows HWMAC=...).
    Usage: RTWMAC [path-to-PROTOCOL.INI]   (default: \IBMCOM\PROTOCOL.INI on the boot drive) */
 parse arg ini
 if ini = '' then ini = value('BOOTDRIVE',,'OS2ENVIRONMENT')'\IBMCOM\PROTOCOL.INI'
 if left(ini,1) = '\' then ini = 'C:'ini
-mac = ''; sname = '[RTL8821AE_NIF]'
+mac = ''; sname = '[RTL8821_NIF]'
 '@copy \DEV\WRND32$ rtwmac.tmp > nul'
 do while lines('rtwmac.tmp') > 0
    l = linein('rtwmac.tmp')

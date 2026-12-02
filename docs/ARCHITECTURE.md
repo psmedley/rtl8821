@@ -1,8 +1,10 @@
-# Architecture - RTL8821AE / RTL8821CE for OS/2
+# Architecture - RTL8821 (RTL8821AE / RTL8821CE) for OS/2
 
-This page describes the shared structure and the RTL8821AE back end (`src/rtw/`) in detail. The RTL8821CE back end
-(`src/rtw88/`, a different chip) has its own page: [RTL8821CE.md](RTL8821CE.md). Both drivers are built from the same
-`os2/` and `wlan/` sources; `-dR88` selects the RTL8821CE names in `os2/drv.h`.
+This page describes the unified mixed 16/32-bit driver architecture (`RTL8821.OS2`) and the RTL8821AE back end
+(`src/rtw/`) in detail. The RTL8821CE back end (`src/rtw88/`, a different chip) has its own page:
+[RTL8821CE.md](RTL8821CE.md). Both back ends are linked into the single `RTL8821.OS2` binary and selected at run time
+in `src/rtl_mux.c` according to the PCI device ID found at INIT (`10EC:8821` -> `g_rtw_ops`; `10EC:C821` / `10EC:B821`
+-> `g_r88_ops`).
 
 ## 1. Big picture
 
@@ -13,25 +15,29 @@ This page describes the shared structure and the RTL8821AE back end (`src/rtw/`)
    os2/genmac.c (OID layer)                          os2/ndis.c (MAC tables, indications)
         \                                                   /
          +------------- wlan/sta.c: scan table, join, keys, EAPOL, Ethernet <-> 802.11 ---------+
-                               |  wlan/hw.h (the back-end contract)
+                               |  wlan/hw.h -> rtl_mux.c (hw_ops_t runtime dispatch)
          +---------------------+------------------------------------------------------------+
-         | rtw/rtw_sta.c  scan (channel sweep + probe), join steps, CAM keys, CCMP header, rates |
-         | rtw/rtw_trx.c  DMA rings: BE + management TX, RX; interrupt; service path             |
-         | rtw/rtw_hal.c  device table, PCIe power flow, LLT, MAC setup, firmware, hw_up/down    |
-         | rtw/rtw_phy.c  eFuse, MAC/BB/AGC/RF tables, band, channel, TX power, IQK, gain        |
-         | rtw/rtw_io.c   MMIO register access, BB/RF access, H2C                                |
+         | rtw/   (RTL8821AE, 10EC:8821): rtw_io, rtw_hal, rtw_phy, rtw_trx, rtw_sta, tbl   |
+         | rtw88/ (RTL8821CE, 10EC:C821/B821): r88_io, r88_hal, r88_phy, r88_trx, r88_sta   |
          +---------------------+------------------------------------------------------------+
                                |
-                os2/pci.c (PCI config, BAR2 MMIO, IRQ entry, context hook)   os2/mem.c (DMA memory, firmware blob)
+                os2/pci.c (PCI config, flat BAR2 MMIO, IRQ entry, context hook)   os2/mem.c (flat KEE DMA, blob)
                                |
-                     Realtek RTL8821AE (PCIe)
+                Realtek RTL8821AE or RTL8821CE (PCIe)
 ```
 
-`os2/` and `wlan/` are the iwlwifi OS/2 driver's (psmedley/iwlwifi) with three changes: names and texts
-(`drv.h DRV_*`), `pci.c` maps the BAR the back end names (`g_bar_cfg`: the RTL8821AE has an I/O BAR0 and its memory
-registers in BAR2, rtlwifi `bar_id = 2`), and `lib.asm` / `pci.c` have 8- and 16-bit MMIO reads and a 16-bit write
-(Realtek MAC registers are byte registers, the TX doorbell is a word). `dbg.c` passes unknown debug commands to
-`hw_cmd()`.
+One mixed 16/32-bit LX Physical Device Driver (`system os2v2 physdevice`), character device `WRND32$` (preceded by an
+internal `RTWHLP$` helper header used only during `CONFIG.SYS` `CMD_INIT` to bounce from Ring 3 to Ring 0, following
+`uniaud32`, MultiMac, and `psmedley/iwlwifi` `exp/mixed-16-32`). All 16-bit OS/2 and NDIS 2.0.1 entry points live in a
+small `DATA16`/`CODE16` shim (`startup16.asm`, `ndis16.asm`); all OS/2 plumbing, `wlan/sta.c`, `rtl_mux.c`, `rtw/*.c`,
+and `rtw88/*.c` run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with no 64 KB
+segment limit.
+
+`os2/` and `wlan/` come from the iwlwifi OS/2 driver (`psmedley/iwlwifi`, `exp/mixed-16-32` branch) with four
+adaptations: driver names and boot messages (`drv.h`, `strat.c`, `ndis16.asm`), `pci.c` maps the BAR the back end names
+(`g_bar_cfg = 0x18` for BAR2) and provides 8- and 16-bit flat MMIO reads/writes alongside 32-bit MMIO, `dbg.c` passes
+unknown debug commands to `hw_cmd()` and ignores firmware images belonging to the other chipset, and `wlan/sta.c` keeps
+4 receive BA sessions, 5 GHz band preference (`BAND`), and the `EV` event log.
 
 The difference to the Intel back end is where the 802.11 work happens. The Intel firmware scans, keeps station
 tables and runs a time event per join; the RTL8821A is a "soft MAC" whose firmware only does housekeeping (and IQ
@@ -53,8 +59,8 @@ driver does (`rtl8821au/src/rtl_rx.c` in [OS2World/DRV-NET-RTLUSBWifi](https://g
 
 ## 3. Memory
 
-* **Registers**: BAR2, 16 KB; one 64 KB GDT window. MMIO of 8, 16 and 32 bits.
-* **DMA memory** (from `os2/mem.c` chunks, permanent selectors, below 4 GB):
+* **Registers**: BAR2, 16 KB, mapped into flat 32-bit kernel address space via `phys_ioremap` (`KernVMAlloc(KEE_VMA_PHYS)`). MMIO of 8, 16 and 32 bits.
+* **DMA memory** (from `os2/mem.c` flat 32-bit `KernVMAlloc(KEE_VMA_FIXED | KEE_VMA_CONTIG)` 64 KB chunks):
 
   | What | Size | Alignment |
   |---|---|---|
@@ -62,8 +68,8 @@ driver does (`rtl8821au/src/rtl_rx.c` in [OS2World/DRV-NET-RTLUSBWifi](https://g
   | BE TX ring (32 x 64 bytes) and 32 buffers of 1664 bytes | 2 KB + 52 KB | 256 / 64 |
   | management TX ring (8 x 64 bytes) and 8 buffers of 512 bytes | 512 bytes + 4 KB | 256 / 64 |
   | a 2-entry ring for the queues the driver does not use (VO, VI, BK, high, beacon) | 128 bytes | 256 |
-* The firmware file (28-31 KB) is kept in `g_fwblob` (os2/dbg.c, os2/mem.c) and copied to the chip at bring-up.
-* DGROUP is about 36 KB, the code segment about 37 KB.
+* The firmware file (28-31 KB for AE, 136 KB for CE) is kept in `g_fwblob` (os2/mem.c flat 64 KB blocks) and copied to the chip at bring-up.
+* Unified LX sizes: `DATA16` ~3 KB, `CODE16` ~1.2 KB, 32-bit `CGROUP` ~71 KB, 32-bit `DGROUP` ~83 KB (permanently locked via `KernVMLock`, holding both back ends and both register table sets).
 
 ## 4. Execution contexts
 

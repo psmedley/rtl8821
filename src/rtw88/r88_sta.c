@@ -17,10 +17,10 @@
 #include "drv.h"
 #include "r88.h"
 
-UCHAR  g_curch = 1;
-UCHAR  g_ctlrate;
-UCHAR  g_txrate = 8, g_txrate_auto = 1;
-USHORT g_keys_p, g_keys_g, g_keys_dup, g_scan_n;
+UCHAR  g88_curch = 1;
+UCHAR  g88_ctlrate;
+UCHAR  g88_txrate = 8, g88_txrate_auto = 1;
+USHORT g88_keys_p, g88_keys_g, g88_keys_dup, g88_scan_n;
 
 static USHORT g_pn[3];
 static UCHAR  g_ptk_last[16];
@@ -38,8 +38,8 @@ static UCHAR adapt_rate(void)
    short r;
    UCHAR t;
 
-   if (!g_txrate_auto)
-      return g_txrate;
+   if (!g88_txrate_auto)
+      return g88_txrate;
    if ((g_ra_cnt++ & 31) == 0) {
       r = sta_rssi();
       for (t = 0; t < 6; t++)
@@ -53,16 +53,16 @@ static UCHAR adapt_rate(void)
             g_ra_idx = t;
       }
    }
-   if (g_curch > 14 && g_ra_idx > 4)
+   if (g88_curch > 14 && g_ra_idx > 4)
       return RATE_6M;
    return g_ra_rate[g_ra_idx];
 }
 
 static UCHAR ctl_rate(void)
 {
-   if (g_ctlrate)
-      return g_ctlrate;
-   return (UCHAR)(g_curch > 14 ? RATE_6M : RATE_1M);
+   if (g88_ctlrate)
+      return g88_ctlrate;
+   return (UCHAR)(g88_curch > 14 ? RATE_6M : RATE_1M);
 }
 
 static UCHAR rate_for(UCHAR FAR *b, USHORT bl, USHORT flags)
@@ -123,7 +123,7 @@ void r88_keys_reset(void)
    pn_reset();
 }
 
-int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
+int r88_hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
 {
    static UCHAR k[16], bcast[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
    USHORT i;
@@ -132,9 +132,9 @@ int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
       return -1;
    fmemcpy((UCHAR FAR *)k, key, 16);
    if (pairwise) {
-      g_keys_p++;
+      g88_keys_p++;
       if (g_ptk_ok && fmemeq((UCHAR FAR *)g_ptk_last, (UCHAR FAR *)k, 16)) {
-         g_keys_dup++;                          /* the same key again: keep the packet numbers (rtw/rtw_sta.c) */
+         g88_keys_dup++;                          /* the same key again: keep the packet numbers (rtw/rtw_sta.c) */
          return 0;
       }
       cam_write(4, (USHORT)(0x8000 | (4 << 2)), (UCHAR FAR *)g_jbssid, (UCHAR FAR *)k);
@@ -142,14 +142,14 @@ int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
       for (i = 0; i < 16; i++) g_ptk_last[i] = k[i];
       g_ptk_ok = 1;
    } else {
-      g_keys_g++;
+      g88_keys_g++;
       idx = (UCHAR)(idx & 3);
       cam_write(idx, (USHORT)(0x8000 | 0x0040 | (4 << 2) | idx), (UCHAR FAR *)bcast, (UCHAR FAR *)k);
    }
    return 0;
 }
 
-int hw_key_clear(USHORT pairwise, UCHAR idx)
+int r88_hw_key_clear(USHORT pairwise, UCHAR idx)
 {
    static UCHAR nomac[6];
 
@@ -160,7 +160,7 @@ int hw_key_clear(USHORT pairwise, UCHAR idx)
 }
 
 /* ---- frames ------------------------------------------------------------------------------------------------------- */
-int hw_mgmt_tx(UCHAR FAR *f, USHORT len)
+int r88_hw_mgmt_tx(UCHAR FAR *f, USHORT len)
 {
    USHORT fl = TXF_HWSEQ;
 
@@ -172,7 +172,7 @@ int hw_mgmt_tx(UCHAR FAR *f, USHORT len)
 }
 
 /* under the station's transmit lock with interrupts off (wlan/sta.c tx_eth): packet number and ring entry together */
-int hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags)
+int r88_hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags)
 {
    static UCHAR iv[8];
    USHORT tf = 0;
@@ -224,17 +224,17 @@ static void tx_probe(UCHAR ch)
       for (i = 0; i < 4; i++) f[n++] = x24[i];
       f[n++] = 3; f[n++] = 1; f[n++] = ch;
    }
-   hw_mgmt_tx((UCHAR FAR *)f, n);
+   r88_hw_mgmt_tx((UCHAR FAR *)f, n);
 }
 
-int hw_scan(void)
+int r88_hw_scan(void)
 {
    USHORT i;
    UCHAR  ch;
 
    if (!g_hw_ready)
       return -1;
-   g_scan_n++;
+   g88_scan_n++;
    if (g_joined)
       return 0;
    r88_dig_set(0x20);
@@ -244,15 +244,15 @@ int hw_scan(void)
 
       ch = g_chlist[i];
       r88_set_channel(ch);
-      g_curch = ch;
-      hw_service();
+      g88_curch = ch;
+      r88_hw_service();
       if (!(ch >= 52 && ch <= 144)) {
          dd_msleep(5);
          tx_probe(ch);
       }
       t0 = dd_ms();
       while ((long)(dd_ms() - t0) < (long)((ch >= 52 && ch <= 144) ? 170 : 110)) {   /* a passive channel needs a full beacon interval and more */
-         hw_service();
+         r88_hw_service();
          dd_msleep(4);
       }
    }
@@ -261,15 +261,15 @@ int hw_scan(void)
 }
 
 /* ---- join ---------------------------------------------------------------------------------------------------------- */
-int hw_chan_ht40(UCHAR ch)  { (void)ch; return 1; }                          /* the AP decides; PROTOCOL.INI MAXWIDTH limits it */
-int hw_chan_vht80(UCHAR ch) { return ch >= 36 && ch <= 161; }
+int r88_hw_chan_ht40(UCHAR ch)  { (void)ch; return 1; }                          /* the AP decides; PROTOCOL.INI MAXWIDTH limits it */
+int r88_hw_chan_vht80(UCHAR ch) { return ch >= 36 && ch <= 161; }
 
 static void media_status(int connect)           /* H2C MEDIA_STATUS_RPT, MAC id 0                                */
 {
    h2c_cmd(0x01UL | (connect ? 0x100UL : 0UL), 0UL);
 }
 
-int hw_join_prepare(struct net_s *n)
+int r88_hw_join_prepare(struct net_s *n)
 {
    USHORT i;
 
@@ -280,7 +280,7 @@ int hw_join_prepare(struct net_s *n)
       rtw_w8(REG_BSSID + i, n->bssid[i]);       /* mac80211 sets the BSSID before the authentication             */
    rtw_w32(REG_RCR, R88_RCR_SCAN);
    r88_set_channel(n->ch);
-   g_curch = n->ch;
+   g88_curch = n->ch;
    r88_iqk();                                   /* rtw_ops_mgd_prepare_tx: calibration before associating       */
    g_ra_idx = 1;
    g_ra_cnt = 0;
@@ -288,7 +288,7 @@ int hw_join_prepare(struct net_s *n)
    return 0;
 }
 
-int hw_join_complete(void)
+int r88_hw_join_complete(void)
 {
    w32_mask(REG_CR, 0x00030000UL, 2UL);         /* net type: associated station (RTW_NET_MGD_LINKED)            */
    w32_mask(REG_AID, 0x000007FFUL, (ULONG)g_jaid);
@@ -297,17 +297,17 @@ int hw_join_complete(void)
    media_status(1);
    g_jnss = 1;
    if (g_j80) {                                 /* the width of the AP's channel (rtw_update_channel / rtw_set_channel) */
-      int d = (int)g_curch - (int)g_jcf0;
+      int d = (int)g88_curch - (int)g_jcf0;
 
       r88_set_chan_bw(g_jcf0, 2, (UCHAR)(d == 2 ? 1 : (d == 6 ? 3 : (d == -2 ? 2 : 4))));
    } else if (g_j40) {
-      r88_set_chan_bw((UCHAR)(g_jsco == 1 ? g_curch + 2 : g_curch - 2), 1, (UCHAR)(g_jsco == 1 ? 2 : 1));
+      r88_set_chan_bw((UCHAR)(g_jsco == 1 ? g88_curch + 2 : g88_curch - 2), 1, (UCHAR)(g_jsco == 1 ? 2 : 1));
    }
    g_next_chk = dd_ms() + 1000UL;
    return 0;
 }
 
-void hw_leave(void)
+void r88_hw_leave(void)
 {
    USHORT i;
 
@@ -353,12 +353,3 @@ void r88_link_tick(void)
    if (!seen)
       sta_lost();
 }
-
-/* ---- aggregation: the MAC answers A-MPDUs with block acks itself; no transmit aggregation ----------------------- */
-int    hw_ba_start(UCHAR tid, USHORT ssn, USHORT win) { (void)tid; (void)ssn; (void)win; return 0; }
-int    hw_ba_stop(UCHAR tid)                         { (void)tid; return 0; }
-int    hw_txagg_active(void)                          { return 0; }
-int    hw_txagg_ok(void)                              { return 0; }
-USHORT hw_qos_sn(void)                                { return 0; }
-void   hw_txagg_offer(UCHAR tid, USHORT win)          { (void)tid; (void)win; }
-void   hw_txagg_stop(UCHAR tid)                       { (void)tid; }

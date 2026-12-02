@@ -15,8 +15,6 @@
 #include "drv.h"
 #include "rtw.h"
 
-USHORT g_hw_ready, g_hw_failed, g_hw_state;
-UCHAR  g_hw_mac[6];
 USHORT g_rtw_step;
 USHORT g_pwr_fail, g_llt_fail, g_fw_tries, g_fw_chksum, g_fw_ready, g_fw_ver, g_fw_sub;
 ULONG  g_mcufwdl;
@@ -25,64 +23,28 @@ static ULONG  g_syscfg;
 static USHORT g_was_on;
 
 /* ---- device table ------------------------------------------------------------------------------------------ */
-typedef struct {
-   USHORT dev;
-   UCHAR  ok;
-   char  *name;
-} rtw_dev_t;
-
-static const rtw_dev_t g_devs[] = {
-   { 0x8821, 1, "Realtek RTL8821AE 802.11ac PCIe (1x1)" },
-   { 0x8812, 0, "Realtek RTL8812AE (2x2): recognised, not supported by this driver" },
-   { 0xC821, 0, "Realtek RTL8821CE: a different chip (rtw88 family), not supported by this driver" },
-   { 0xB821, 0, "Realtek RTL8821CE: a different chip (rtw88 family), not supported by this driver" },
-};
-#define NDEVS (sizeof(g_devs) / sizeof(g_devs[0]))
-
 static char  *g_devname = "no Realtek RTL8821AE adapter";
-static USHORT g_matched;
 
-int hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
+static int rtw_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
 {
-   USHORT i;
-
    (void)subven; (void)subdev;
-   if (ven != 0x10EC)
+   if (ven != 0x10EC || dev != 0x8821)
       return 0;
-   for (i = 0; i < NDEVS; i++) {
-      if (g_devs[i].dev != dev)
-         continue;
-      if (!g_matched)
-         g_devname = g_devs[i].name;
-      if (!g_devs[i].ok)
-         return 0;
-      g_matched = 1;
-      g_devname = g_devs[i].name;
-      g_bar_cfg = 0x18;                       /* BAR2: memory registers (rtlwifi bar_id 2); BAR0 is I/O space */
-      g_bar_len = 0x00010000UL;               /* 16 KB of registers; one 64 KB window maps them              */
-      return 1;
-   }
-   return 0;
+   g_devname = "Realtek RTL8821AE 802.11ac PCIe (1x1)";
+   g_bar_cfg = 0x18;                       /* BAR2: memory registers (rtlwifi bar_id 2); BAR0 is I/O space */
+   g_bar_len = 0x00010000UL;               /* 16 KB of registers; one 64 KB window maps them              */
+   return 1;
 }
 
-char *hw_name(void)    { return g_devname; }
-char *hw_fw_name(void) { return "RTL8821AE.FW (Linux rtlwifi/rtl8821aefw_29.bin) or RTL8821AU.FW"; }
+static char *rtw_hw_name(void)    { return g_devname; }
+static char *rtw_hw_fw_name(void) { return "RTL8821AE.FW (Linux rtlwifi/rtl8821aefw_29.bin) or RTL8821AU.FW"; }
 
 /* A Realtek 8821A firmware image: header signature 0x2101 (IS_FW_HEADER_EXIST_8821). Debug commands are text. */
-int hw_fw_is_mine(UCHAR FAR *h, USHORT n)
+static int rtw_hw_fw_is_mine(UCHAR FAR *h, USHORT n)
 {
    if (n < 2)                                   /* two signature bytes are enough: a write can be split at a page */
       return 0;                                 /* boundary and its first piece can be short                      */
    return h[0] == 0x01 && h[1] == 0x21;
-}
-
-UCHAR hw_vendor_oui(USHORT i)
-{
-   static const UCHAR rtk[3] = { 0x00, 0xE0, 0x4C };   /* Realtek's OUI; the adapter's own when known       */
-
-   if (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2])
-      return g_hw_mac[i < 3 ? i : 0];
-   return rtk[i < 3 ? i : 0];
 }
 
 /* ---- power sequences ------------------------------------------------------------------------------------------- */
@@ -456,7 +418,7 @@ static int fail(const char *what, ULONG v)
    return -1;
 }
 
-int hw_up(void)
+static int rtw_hw_up(void)
 {
    USHORT i;
    int    rc;
@@ -555,7 +517,7 @@ int hw_up(void)
    return 0;
 }
 
-void hw_down(void)
+static void rtw_hw_down(void)
 {
    if (!g_hw_ready && !g_hw_state)
       return;
@@ -570,7 +532,7 @@ void hw_down(void)
 }
 
 /* ---- status lines ------------------------------------------------------------------------------------------------- */
-void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
+static void rtw_hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
 {
    USHORT i;
 
@@ -636,7 +598,7 @@ static int is(char *c, const char *w)
 }
 
 /* 1 = handled. Values are hexadecimal. */
-int hw_cmd(char *c)
+static int rtw_hw_cmd(char *c)
 {
    static char *p;                                            /* its address is passed on: static (SS != DS)  */
    ULONG  a, v;
@@ -680,8 +642,33 @@ int hw_cmd(char *c)
    } else if (is(c, "lck")) {
       if (g_hw_ready) rtw_lck();
    } else if (is(c, "down")) {
-      hw_down();
+      rtw_hw_down();
    } else
       return 0;
    return 1;
 }
+
+const hw_ops_t g_rtw_ops = {
+   rtw_hw_pci_match,
+   rtw_hw_name,
+   rtw_hw_fw_name,
+   rtw_hw_fw_is_mine,
+   rtw_hw_up,
+   rtw_hw_down,
+   rtw_hw_service,
+   rtw_hw_wait,
+   rtw_hw_irq,
+   rtw_hw_hook,
+   rtw_hw_status,
+   rtw_hw_cmd,
+   rtw_hw_scan,
+   rtw_hw_chan_vht80,
+   rtw_hw_chan_ht40,
+   rtw_hw_join_prepare,
+   rtw_hw_join_complete,
+   rtw_hw_leave,
+   rtw_hw_mgmt_tx,
+   rtw_hw_key_set,
+   rtw_hw_key_clear,
+   rtw_hw_data_tx
+};

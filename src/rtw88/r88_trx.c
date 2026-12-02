@@ -27,12 +27,12 @@
 #define Q_H2C       2
 #define NQ          3
 
-USHORT g_trx_on;
-USHORT g_rx_frames, g_rx_crc, g_rx_c2h, g_rx_big, g_rx_rdu, g_svc_runs, g_tx_ok[3], g_tx_full[3];
-ULONG  g_isr0, g_isr1;
-UCHAR  g_rx_rate;
-USHORT g_rx_hist[10], g_rx_bw[4];                             /* data frames from the AP by rate class, see r88_hal.c hw_status    */
-USHORT g_rx_fovw, g_tx_fovw, g_rx_max;           /* chip FIFO overflows (receive / transmit), longest frame           */
+USHORT g88_trx_on;
+USHORT g88_rx_frames, g88_rx_crc, g88_rx_c2h, g88_rx_big, g88_rx_rdu, g88_svc_runs, g88_tx_ok[3], g88_tx_full[3];
+ULONG  g88_isr0, g88_isr1;
+UCHAR  g88_rx_rate;
+USHORT g88_rx_hist[10], g88_rx_bw[4];                             /* data frames from the AP by rate class, see r88_hal.c hw_status    */
+USHORT g88_rx_fovw, g88_tx_fovw, g88_rx_max;           /* chip FIFO overflows (receive / transmit), longest frame           */
 
 typedef struct {
    DMA    ring;
@@ -144,11 +144,11 @@ void r88_irq_disable(void)
    rtw_w32(REG_HIMR3, 0UL);
 }
 
-USHORT hw_irq(void)
+USHORT r88_hw_irq(void)
 {
    ULONG r0, r1;
 
-   if (!g_trx_on || !g_irq_en)
+   if (!g88_trx_on || !g_irq_en)
       return 0;                              /* our interrupts are off: a shared line's interrupt is not ours */
    r0 = rtw_r32(REG_HISR0);
    if (r0 == 0xFFFFFFFFUL)
@@ -220,7 +220,7 @@ int r88_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *
    USHORT fl, len, i;
    UCHAR FAR *p;
 
-   if (!g_trx_on)
+   if (!g88_trx_on)
       return -1;
    len = (USHORT)(hl + (iv ? 8 : 0) + bl);
    if ((USHORT)(len + TXD88) > t->size)
@@ -231,7 +231,7 @@ int r88_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *
       return -2;
    }
    if (!q_free(t)) {
-      g_tx_full[q]++;
+      g88_tx_full[q]++;
       rt_lock_release(&t->lock);
       rt_irq_restore(fl);
       return -2;
@@ -246,7 +246,7 @@ int r88_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *
    bd_fill(DPTR(t->ring) + i * TXBD88, t->buf[i].phys, len, 0);
    t->wp = (USHORT)((i + 1) % t->n);
    rtw_w16(t->idx_reg, t->wp);                                  /* kick (rtw_pci_tx_kick_off_queue)      */
-   g_tx_ok[q]++;
+   g88_tx_ok[q]++;
    rt_lock_release(&t->lock);
    rt_irq_restore(fl);
    return 0;
@@ -262,7 +262,7 @@ int r88_h2c_frame(UCHAR FAR *pkt, USHORT len)
    for (n = 0; n < 50 && !q_free(t); n++)
       r88_mdelay(1);
    if (!q_free(t)) {
-      g_tx_full[Q_H2C]++;
+      g88_tx_full[Q_H2C]++;
       return -2;
    }
    i = t->wp;
@@ -274,7 +274,7 @@ int r88_h2c_frame(UCHAR FAR *pkt, USHORT len)
    bd_fill(DPTR(t->ring) + i * TXBD88, t->buf[i].phys, len, 0);
    t->wp = (USHORT)((i + 1) % t->n);
    rtw_w16(TXBD_IDX_H2CQ, t->wp);
-   g_tx_ok[Q_H2C]++;
+   g88_tx_ok[Q_H2C]++;
    return 0;
 }
 
@@ -326,7 +326,7 @@ static short rx_rssi(UCHAR FAR *ph)
       UCHAR vga = (UCHAR)(ph[13] & 0x1F);
       UCHAR lna = (UCHAR)(((ph[13] >> 5) & 0x07) | ((ph[14] & 0x80) ? 0x08 : 0));
 
-      if (g_rfe == 0)
+      if (g88_rfe == 0)
          p = (short)(lna < 8 ? g_lna0[lna] : -120);
       else
          p = (short)g_lna1[lna & 15];
@@ -354,27 +354,27 @@ static void rx_service(void)
       drv = (USHORT)((d[2] & 0x0F) * 8);
       sh  = (USHORT)(d[3] & 0x03);
       if (pl == 0 || (ULONG)RXD88 + sh + drv + pl > RX_BUF)
-         g_rx_big++;
+         g88_rx_big++;
       else if (d[11] & 0x10)                 /* C2H report (the driver waits for none of them: IQK is polled) */
-         g_rx_c2h++;
+         g88_rx_c2h++;
       else if (d[1] & 0xC0)                  /* CRC32 / ICV error                                            */
-         g_rx_crc++;
+         g88_rx_crc++;
       else {
          f = d + RXD88 + sh + drv;
-         g_rx_frames++;
+         g88_rx_frames++;
          fl = 0;
          if ((f[1] & 0x40) && !(d[3] & 0x08) && (d[2] & 0x70))
             fl |= RXF_DECRYPTED;             /* the chip decrypted it: CCMP header and MIC still in place     */
          if ((f[0] & 0x0C) == 0x08) {
             UCHAR r = (UCHAR)(d[12] & 0x7F);
 
-            g_rx_rate = r;
-            g_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : (r < 0x2C ? 8 : 9))))))))]++;
-            g_rx_bw[(d[16] >> 4) & 3]++;
-            if (pl > g_rx_max)
-               g_rx_max = pl;
+            g88_rx_rate = r;
+            g88_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : (r < 0x2C ? 8 : 9))))))))]++;
+            g88_rx_bw[(d[16] >> 4) & 3]++;
+            if (pl > g88_rx_max)
+               g88_rx_max = pl;
          }
-         sta_rx_frame(f, pl, g_curch, (d[3] & 0x04) && drv ? rx_rssi(d + RXD88 + sh) : 0, fl, get32(d + 20));
+         sta_rx_frame(f, pl, g88_curch, (d[3] & 0x04) && drv ? rx_rssi(d + RXD88 + sh) : 0, fl, get32(d + 20));
       }
       rx_arm(g_rxrp);
       g_rxrp = (USHORT)((g_rxrp + 1) % RX_N);
@@ -394,21 +394,21 @@ static void service_once(void)
    if (r0) rtw_w32(REG_HISR0, r0);           /* write-1-to-clear (rtw_pci_irq_recognized)                    */
    if (r1) rtw_w32(REG_HISR1, r1);
    if (r3) rtw_w32(REG_HISR3, r3);
-   if (r0) g_isr0 = r0;
-   if (r1) g_isr1 = r1;
-   if (r0 & IMR_RDU) g_rx_rdu++;
-   if (r1 & IMR1_RXFOVW) g_rx_fovw++;
-   if (r1 & IMR1_TXFOVW) g_tx_fovw++;
+   if (r0) g88_isr0 = r0;
+   if (r1) g88_isr1 = r1;
+   if (r0 & IMR_RDU) g88_rx_rdu++;
+   if (r1 & IMR1_RXFOVW) g88_rx_fovw++;
+   if (r1 & IMR1_TXFOVW) g88_tx_fovw++;
    rx_service();
    r88_link_tick();
    sta_rx_tick();
 }
 
-void hw_service(void)
+void r88_hw_service(void)
 {
    USHORT id = (USHORT)(rt_cpu_id() + 1);
 
-   if (!g_trx_on)
+   if (!g88_trx_on)
       return;
    if (rt_lock_try(&g_svc_lock, id)) {
       g_svc_again = 1;
@@ -416,28 +416,28 @@ void hw_service(void)
    }
    do {
       g_svc_again = 0;
-      g_svc_runs++;
+      g88_svc_runs++;
       service_once();
    } while (g_svc_again);
    rt_lock_release(&g_svc_lock);
 }
 
-void hw_hook(void)
+void r88_hw_hook(void)
 {
-   hw_service();
-   if (g_irq_masked && g_trx_on && g_irq_en) {
+   r88_hw_service();
+   if (g_irq_masked && g88_trx_on && g_irq_en) {
       g_irq_masked = 0;
       rtw_w32(REG_HIMR0, g_imr0);
       rtw_w32(REG_HIMR1, g_imr1);
    }
 }
 
-int hw_wait(USHORT *flag, USHORT ms)
+int r88_hw_wait(USHORT *flag, USHORT ms)
 {
    ULONG t0 = dd_ms();
 
    for (;;) {
-      hw_service();
+      r88_hw_service();
       if (*flag)
          return 0;
       if ((long)(dd_ms() - t0) > (long)ms)

@@ -12,10 +12,10 @@
 #include "drv.h"
 #include "r88.h"
 
-UCHAR  g_channel, g_band = 2, g_iqk_mode = 1, g_bw;
-USHORT g_iqk_n, g_iqk_ok, g_iqk_ms;
-UCHAR  g_txp_cck, g_txp_ofdm, g_txp_ht;
-USHORT g_tblvar;
+UCHAR  g88_channel, g88_band = 2, g88_iqk_mode = 1, g88_bw;
+USHORT g88_iqk_n, g88_iqk_ok, g88_iqk_ms;
+UCHAR  g88_txp_cck, g88_txp_ofdm, g88_txp_ht;
+USHORT g88_tblvar;
 static ULONG g_rrsr24;                           /* REG_RRSR as the MAC table left it (used on 2.4 GHz)       */
 static ULONG g_ch_param[3];                      /* TXSF2, TXSF6, TXFILTER after the tables (CCK TX filter)   */
 
@@ -36,15 +36,15 @@ static void load_tables(void)                    /* rtw_phy_load_tables */
    const r88_tblset_t *s;
    USHORT i;
 
-   g_tblvar = r88_tbl_variant(g_rfe, g_pkg1);
-   s = &g88_tbls[g_tblvar];
+   g88_tblvar = r88_tbl_variant(g88_rfe, g88_pkg1);
+   s = &g88_tbls[g88_tblvar];
    for (i = 0; i < g88_mac_n; i++)
       rtw_w8(g88_mac_tbl[i].a, g88_mac_tbl[i].v);
    for (i = 0; i < g88_bb_n; i++)
       bb_delay_or_write(g88_bb_tbl[i].a, g88_bb_tbl[i].v);
    for (i = 0; i < s->nagc; i++)
       rtw_w32(s->agc[i].a, s->agc[i].v);
-   if (g_rfe == 2 || g_rfe == 4)                 /* rtw8821c_rfe_defs: RTW_DEF_RFE_EXT(..., btg 2)           */
+   if (g88_rfe == 2 || g88_rfe == 4)                 /* rtw8821c_rfe_defs: RTW_DEF_RFE_EXT(..., btg 2)           */
       for (i = 0; i < s->nagcbtg; i++)
          rtw_w32(s->agcbtg[i].a, s->agcbtg[i].v);
    for (i = 0; i < s->nrf; i++) {                /* rtw_phy_cfg_rf                                           */
@@ -55,7 +55,7 @@ static void load_tables(void)                    /* rtw_phy_load_tables */
       else if (a == 0xFE)
          dd_udelay(100);
       else {
-         rf_write((UCHAR)a, s->rf[i].v);
+         r88_rf_write((UCHAR)a, s->rf[i].v);
          dd_udelay(1);
       }
    }
@@ -80,7 +80,7 @@ void r88_phy_set_param(void)
    dd_udelay(10);
    w32_clr(0x0808, 0x30000000UL);                            /* REG_RXPSEL: BIT_RX_PSEL_RST before the tables  */
    load_tables();
-   cap = (UCHAR)(g_xtal & 0x3F);
+   cap = (UCHAR)(g88_xtal & 0x3F);
    w32_mask(REG_AFE_XTAL_CTRL, 0x7E000000UL, cap);
    w32_mask(REG_AFE_PLL_CTRL, 0x0000007EUL, cap);
    w32_mask(0x0A2C, 0x00440000UL, 0UL);                      /* REG_CCK0_FAREPORT bits 18, 22                  */
@@ -88,9 +88,9 @@ void r88_phy_set_param(void)
    g_ch_param[0] = rtw_r32(0x0A24);                          /* REG_TXSF2                                      */
    g_ch_param[1] = rtw_r32(0x0A28);                          /* REG_TXSF6                                      */
    g_ch_param[2] = rtw_r32(0x0AAC);                          /* REG_TXFILTER                                   */
-   g_igi = (UCHAR)(rtw_r8(0x0C50) & 0x7F);
+   g88_igi = (UCHAR)(rtw_r8(0x0C50) & 0x7F);
    g_rrsr24 = rtw_r32(REG_RRSR);
-   g_band = 2;
+   g88_band = 2;
 }
 
 /* ---- channel ------------------------------------------------------------------------------------------------ */
@@ -175,7 +175,7 @@ static void set_channel_bb(UCHAR ch, UCHAR bw, UCHAR idx)
 static void set_channel_bb_swing(UCHAR ch)                   /* rtw8821c_get_bb_swing                          */
 {
    static const USHORT s2s[4] = { 0x200, 0x16A, 0x101, 0x0B6 };
-   UCHAR sw = ch <= 14 ? g_swing2g : g_swing5g;
+   UCHAR sw = ch <= 14 ? g88_swing2g : g88_swing5g;
 
    if (sw > 9)
       sw = 0;
@@ -203,7 +203,7 @@ static void set_channel_mac(UCHAR ch, UCHAR bw, UCHAR idx)   /* rtw_set_channel_
 
 static void set_channel_rf(UCHAR ch, UCHAR bw)
 {
-   ULONG r18 = rf_read(0x18);
+   ULONG r18 = r88_rf_read(0x18);
 
    r18 &= ~(0x00010300UL | 0x000000FFUL | 0x00060000UL | 0x00000C00UL);   /* band, channel, RFSI, BW          */
    if (ch > 14)
@@ -215,16 +215,16 @@ static void set_channel_rf(UCHAR ch, UCHAR bw)
       r18 |= 0x00040000UL;                                   /* RF18_RFSI_GT                                   */
    r18 |= (bw == 2) ? 0x00000400UL : (bw == 1 ? 0x00000800UL : 0x00000C00UL);   /* RF18_BW_80M / 40M / 20M       */
    if (ch <= 14) {
-      switch_rf_set((UCHAR)(g_rfe_btg ? RF_SET_BTG : RF_SET_WLG));
-      rf_mask(0xDF, 0x00000040UL, 1UL);                      /* RF_LUTDBG bit 6                                */
-      rf_mask(0x64, 0x0000000FUL, 0xFUL);
+      switch_rf_set((UCHAR)(g88_rfe_btg ? RF_SET_BTG : RF_SET_WLG));
+      r88_rf_mask(0xDF, 0x00000040UL, 1UL);                      /* RF_LUTDBG bit 6                                */
+      r88_rf_mask(0x64, 0x0000000FUL, 0xFUL);
    } else {
       switch_rf_set(RF_SET_WLA);
-      rf_mask(0xDF, 0x00000040UL, 0UL);
+      r88_rf_mask(0xDF, 0x00000040UL, 0UL);
    }
-   rf_write(0x18, r18);
-   rf_mask(0xB8, 0x00080000UL, 0UL);                         /* RF_XTALX2 bit 19 toggled                       */
-   rf_mask(0xB8, 0x00080000UL, 1UL);
+   r88_rf_write(0x18, r18);
+   r88_rf_mask(0xB8, 0x00080000UL, 0UL);                         /* RF_XTALX2 bit 19 toggled                       */
+   r88_rf_mask(0xB8, 0x00080000UL, 1UL);
 }
 
 static void set_channel_rxdfir(UCHAR bw)
@@ -294,32 +294,32 @@ static void txpower(UCHAR ch)
 {
    UCHAR g = grp(ch), base, d;
 
-   if (!g_ef_ok)
+   if (!g88_ef_ok)
       return;                                                /* no eFuse: the table defaults stay              */
    if (ch <= 14) {
-      USHORT o = (USHORT)((g_rfe == 2 || g_rfe == 4) ? 0x3A : 0x10);
+      USHORT o = (USHORT)((g88_rfe == 2 || g88_rfe == 4) ? 0x3A : 0x10);
 
-      UCHAR cck = g_ef[o + (ch == 14 ? 5 : g)];
+      UCHAR cck = g88_ef[o + (ch == 14 ? 5 : g)];
 
-      base = g_ef[o + 6 + g];
-      d = g_ef[o + 11];
+      base = g88_ef[o + 6 + g];
+      d = g88_ef[o + 11];
       if (cck == 0xFF || base == 0xFF)
          return;                                             /* not programmed: the table defaults stay        */
-      g_txp_cck = clamp(cck);
-      g_txp_ofdm = clamp((int)base + sx4(d));
-      g_txp_ht = clamp((int)base + sx4((UCHAR)(d >> 4)));
-      txagc_write(0x00, 4, g_txp_cck);                       /* CCK 1 - 11                                     */
+      g88_txp_cck = clamp(cck);
+      g88_txp_ofdm = clamp((int)base + sx4(d));
+      g88_txp_ht = clamp((int)base + sx4((UCHAR)(d >> 4)));
+      txagc_write(0x00, 4, g88_txp_cck);                       /* CCK 1 - 11                                     */
    } else {
-      base = g_ef[0x22 + g];
-      d = g_ef[0x30];
+      base = g88_ef[0x22 + g];
+      d = g88_ef[0x30];
       if (base == 0xFF)
          return;
-      g_txp_ofdm = clamp((int)base + sx4(d));
-      g_txp_ht = clamp((int)base + sx4((UCHAR)(d >> 4)));
+      g88_txp_ofdm = clamp((int)base + sx4(d));
+      g88_txp_ht = clamp((int)base + sx4((UCHAR)(d >> 4)));
    }
-   txagc_write(0x04, 8, g_txp_ofdm);                         /* OFDM 6 - 54                                    */
-   txagc_write(0x0C, 8, g_txp_ht);                           /* HT MCS 0 - 7                                   */
-   txagc_write(0x2C, 12, g_txp_ht);                          /* VHT 1SS MCS 0 - 9 (and the two slots after)    */
+   txagc_write(0x04, 8, g88_txp_ofdm);                         /* OFDM 6 - 54                                    */
+   txagc_write(0x0C, 8, g88_txp_ht);                           /* HT MCS 0 - 7                                   */
+   txagc_write(0x2C, 12, g88_txp_ht);                          /* VHT 1SS MCS 0 - 9 (and the two slots after)    */
 }
 
 /* rtw_set_channel / rtw8821c_set_channel: ch = the centre channel of the width, bw 0 = 20, 1 = 40, 2 = 80 MHz, idx = the
@@ -328,7 +328,7 @@ void r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx)
 {
    UCHAR band = (UCHAR)(ch > 14);
 
-   if (band != g_band)                           /* response (ACK) rates: OFDM only on 5 GHz, as rtw88 does       */
+   if (band != g88_band)                           /* response (ACK) rates: OFDM only on 5 GHz, as rtw88 does       */
       rtw_w32(REG_RRSR, band ? 0x00000150UL : g_rrsr24);
    set_channel_bb(ch, bw, idx);
    set_channel_bb_swing(ch);
@@ -336,9 +336,9 @@ void r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx)
    set_channel_rf(ch, bw);
    set_channel_rxdfir(bw);
    txpower(ch);
-   g_channel = ch;
-   g_bw = bw;
-   g_band = (UCHAR)(ch > 14);
+   g88_channel = ch;
+   g88_bw = bw;
+   g88_band = (UCHAR)(ch > 14);
 }
 
 void r88_set_channel(UCHAR ch)                   /* 20 MHz                                                         */
@@ -348,43 +348,43 @@ void r88_set_channel(UCHAR ch)                   /* 20 MHz                      
 
 /* ---- IQ calibration by the firmware (rtw8821c_do_iqk): H2C packet IQK (sub id 0x0E, clear 0, segment 1 when
  * associated), then up to 6 s for the firmware to write 0xABCDE into RF 0x08 (RF_DTXLOK), which is then cleared.
- * Linux runs it before every association (mgd_prepare_tx); here from hw_join_prepare. g_iqk_mode 0 turns it off. */
+ * Linux runs it before every association (mgd_prepare_tx); here from hw_join_prepare. g88_iqk_mode 0 turns it off. */
 void r88_iqk(void)
 {
    static UCHAR body[1];
    ULONG  t0;
    USHORT n;
 
-   if (!g_iqk_mode)
+   if (!g88_iqk_mode)
       return;
    body[0] = 0;
-   g_iqk_n++;
+   g88_iqk_n++;
    t0 = dd_ms();
    if (h2c_pkt(0x0E, (UCHAR FAR *)body, 1))
       return;
    for (n = 0; n < 300; n++) {
-      if (rf_read(0x08) == 0xABCDEUL)
+      if (r88_rf_read(0x08) == 0xABCDEUL)
          break;
       hw_service();
       r88_mdelay(20);
    }
-   rf_write(0x08, 0UL);
-   g_iqk_ms = (USHORT)(dd_ms() - t0);
+   r88_rf_write(0x08, 0UL);
+   g88_iqk_ms = (USHORT)(dd_ms() - t0);
    if (n < 300)
-      g_iqk_ok++;
+      g88_iqk_ok++;
 }
 
 /* ---- receiver gain (IGI, 0xC50 bits 6:0; dig_min 0x1C) - the RTL8821AE back end's rule ------------------------ */
-UCHAR g_dig_auto = 1;
-UCHAR g_igi = 0x20;
+UCHAR g88_dig_auto = 1;
+UCHAR g88_igi = 0x20;
 static ULONG g_dig_next;
 
 void r88_dig_set(UCHAR v)
 {
-   if (v == g_igi)
+   if (v == g88_igi)
       return;
    w32_mask(0x0C50, 0x0000007FUL, v);
-   g_igi = v;
+   g88_igi = v;
 }
 
 void r88_dig_tick(void)
@@ -392,7 +392,7 @@ void r88_dig_tick(void)
    ULONG now = dd_ms();
    int   t, d, r;
 
-   if (!g_dig_auto || !g_hw_ready || (long)(now - g_dig_next) < 0L)
+   if (!g88_dig_auto || !g_hw_ready || (long)(now - g_dig_next) < 0L)
       return;
    g_dig_next = now + 2000UL;
    t = 0x20;
@@ -404,10 +404,10 @@ void r88_dig_tick(void)
          if (t > 0x3A) t = 0x3A;
       }
    }
-   d = t - (int)g_igi;
+   d = t - (int)g88_igi;
    if (d >= -1 && d <= 1)
       return;
    if (d > 4)  d = 4;
    if (d < -4) d = -4;
-   r88_dig_set((UCHAR)((int)g_igi + d));
+   r88_dig_set((UCHAR)((int)g88_igi + d));
 }
