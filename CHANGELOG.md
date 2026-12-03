@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.12 "dev" (2026-12-03)
+
+Mixed 16/32-bit build (RTL8821.OS2), Dave McKenna: 5 GHz 5.34 MB/s, 2.4 GHz 2.61 MB/s.
+
+* New status line `NDISIND`: frames the NDIS indication path dropped (busy, indications off), indication timeouts,
+  re-entries, the deepest receive queue, context hook runs and the longest hook. These counters existed but were not
+  shown; a dropped frame costs TCP a retransmission, which at a few milliseconds of round trip is a large share of the
+  speed.
+* `RXRATE bw20/40/80` now reads the bandwidth from the PHY status (rtw88 `query_phy_status_page1`) instead of the receive
+  descriptor, which always said 20 MHz.
+
 ## 0.0.11 "dev" (2026-11-30)
 
 Dave McKenna, 0.0.10: block-ack refusals are gone but the speed did not change (3.08 MB/s on 5 GHz, 2.19 on 2.4 GHz; two

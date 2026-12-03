@@ -370,7 +370,12 @@ static void rx_service(void)
 
             g88_rx_rate = r;
             g88_rx_hist[r < 4 ? 0 : (r < 6 ? 1 : (r < 8 ? 2 : (r < 10 ? 3 : (r < 12 ? 4 : (r < 16 ? 5 : (r < 19 ? 6 : (r == 19 ? 7 : (r < 0x2C ? 8 : 9))))))))]++;
-            g88_rx_bw[(d[16] >> 4) & 3]++;
+            if ((d[3] & 0x04) && drv && ((d + RXD88 + sh)[0] & 0x0F) != 0) {     /* PHY status page 1: bandwidth (query_phy_status_page1) */
+               UCHAR FAR *ph = d + RXD88 + sh;
+               UCHAR rxsc = (UCHAR)((r > 3 && r < 12) ? (ph[5] & 0x0F) : (ph[5] >> 4));
+
+               g88_rx_bw[rxsc >= 13 ? 2 : (rxsc >= 9 ? 1 : (rxsc >= 1 ? 0 : (UCHAR)((ph[15] >> 4) & 3)))]++;
+            }
             if (pl > g88_rx_max)
                g88_rx_max = pl;
          }
