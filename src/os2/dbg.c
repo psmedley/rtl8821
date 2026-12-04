@@ -280,6 +280,13 @@ static void build_status(void)
    ps("MIXED32 CODE="); ph(g_cs32_start, 8); ps(" LEN="); ph(g_cs32_len, 8);
    ps(" DATA="); ph(g_ds32_start, 8); ps(" LEN="); ph(g_ds32_len, 8);
    ps(" DMACHUNKS="); ph(dma_nchunks(), 2); ps(" DATA16SEL="); ph(g_data16_sel, 4); nl();
+   {
+      USHORT c;
+
+      ps("DMAPOOL free bytes per chunk:");
+      for (c = 0; c < dma_nchunks(); c++) { ps(" "); ph(dma_chunk_free(c), 4); }
+      nl();
+   }
    ps("ADAPTER="); ps(hw_name()); nl();
    ps("PCI="); ph(g_pci_bdf, 4); ps(" ID="); ph(g_pci_ven, 4); ps(":"); ph(g_pci_dev, 4);
    ps(" SUB="); ph(g_pci_subven, 4); ps(":"); ph(g_pci_subdev, 4);

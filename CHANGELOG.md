@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.15 "dev" (2026-12-04)
+
+Dave McKenna, 0.0.14 (MSI): the card is on its own interrupt (IRQ 54), `SPUR=0000`, STARTUP.CMD no longer traps or hangs,
+two downloads at once give 3.35 + 3.39 = 6.74 MB/s (one alone: 5.49). Under that load the receive side starts to run
+short: `rdu=004C` (the chip found no free receive buffer 76 times) and `rxfifo-overflow=0005`.
+
+* RTL8821CE: 64 receive buffers instead of 32 (rtw88 uses 512; the DMA pool is 18 chunks of 64 KB).
+* Status: `DMAPOOL free bytes per chunk` after the `MIXED32` line, to see how much of the DMA pool is left.
+
 ## 0.0.14 "dev" (2026-12-04)
 
 * MSI through ACPI.PSD and Resource Manager registration, from the iwlwifi driver (`msi-rm.diff`): the card gets a

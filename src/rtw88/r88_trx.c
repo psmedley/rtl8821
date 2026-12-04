@@ -20,7 +20,7 @@
 #include "drv.h"
 #include "r88.h"
 
-#define RX_N        32
+#define RX_N        64
 #define RX_BUF      4096
 #define Q_BE        0
 #define Q_MG        1
