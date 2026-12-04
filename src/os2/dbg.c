@@ -262,7 +262,7 @@ static void ph(ULONG v, USHORT digits)
 static void nl(void) { ps("\r\n"); }
 
 extern ULONG  g_tpms, g_hk_d_sum, g_hk_d_max, g_hk_b_sum, g_hk_b_max;
-extern USHORT g_hk_tn;
+extern ULONG  g_hk_tn, g_hk_runs32;
 extern USHORT g_ind_drop_busy, g_ind_drop_off, g_ind_tmo, g_ind_reent, g_q_hi, g_hook_n, g_hook_max;
 extern USHORT g_hook_runs, g_lat_max, g_lat_n, g_busy_max;
 extern ULONG  g_lat_sum, g_busy_tot;
@@ -340,7 +340,7 @@ static void build_status(void)
       if (tpu == 0) tpu = 1;
       ps("LATUS (microseconds, first interrupt to hook run / hook run time) delay avg="); ph(g_hk_tn ? u32_div(u32_div(g_hk_d_sum, g_hk_tn) << 8, tpu) : 0, 6);
       ps(" max="); ph(u32_div(g_hk_d_max, tpu), 6);
-      ps(" run avg="); ph(g_hook_runs ? u32_div(u32_div(g_hk_b_sum, g_hook_runs) << 8, tpu) : 0, 6);
+      ps(" run avg="); ph(g_hk_runs32 ? u32_div(u32_div(g_hk_b_sum, g_hk_runs32) << 8, tpu) : 0, 6);
       ps(" max="); ph(u32_div(g_hk_b_max, tpu), 6); ps(" ticks/ms="); ph(g_tpms, 8); nl();
    }
    ps("NDISIND dropped(busy,off)="); ph(g_ind_drop_busy, 4); ps(","); ph(g_ind_drop_off, 4); ps(" timeouts="); ph(g_ind_tmo, 4);

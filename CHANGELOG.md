@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.16 "dev" (2026-12-04)
+
+Dave McKenna, 0.0.15: `rdu` and the receive FIFO overflow stay at 0 (the larger ring did its job), the speed did not change
+(5.17 MB/s with one download, 3.46 + 3.49 = 6.9 MB/s with two).
+
+* `LATUS`: the run counts behind the two averages were 16-bit and wrapped after 65,535 hook runs, which made the averages
+  of a long session look about four times too large (0.0.15 double-download file: 553 / 470 us shown, about 130 / 110 us
+  real). They are 32-bit now.
+
 ## 0.0.15 "dev" (2026-12-04)
 
 Dave McKenna, 0.0.14 (MSI): the card is on its own interrupt (IRQ 54), `SPUR=0000`, STARTUP.CMD no longer traps or hangs,

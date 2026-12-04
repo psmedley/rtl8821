@@ -220,7 +220,7 @@ extern ULONG rdtsc_lo(void);
 #pragma aux rdtsc_lo = "rdtsc" value [eax] modify [edx];
 ULONG         g_tpms;                                      /* time-stamp counter ticks per millisecond (0 = not measured yet) */
 ULONG         g_hk_d_sum, g_hk_d_max, g_hk_b_sum, g_hk_b_max;   /* IRQ to hook delay, hook run time: ticks (sums in units of 256) */
-USHORT        g_hk_tn;
+ULONG         g_hk_tn, g_hk_runs32;                       /* counts for the averages: 32 bits (a USHORT wrapped after 65,535 runs) */
 static ULONG  g_irq_tsc, g_irq_pend, g_cal_tsc, g_cal_ms;
 
 int hook_init(void)
@@ -256,6 +256,7 @@ void __cdecl dd_hook_c(void)
       g_lat_n++;
    }
    g_hook_runs++;
+   g_hk_runs32++;
    t0 = dd_ms();
    k0 = rdtsc_lo();
    if (g_irq_pend) {                                       /* delay from the first interrupt since the last run */
