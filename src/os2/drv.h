@@ -9,7 +9,7 @@
 
 #define DRV_NAME        "RTL8821"
 #define DRV_CHIP        "Realtek RTL8821AE / RTL8821CE"
-#define DRV_VERSION     "0.0.13"
+#define DRV_VERSION     "0.0.14"
 #define DRV_BUILD       "mixed16/32"
 #define DRV_NIF         "RTL8821_NIF"
 #define DRV_NIF_LC      "rtl8821_nif"
@@ -122,6 +122,16 @@ void   blob_reset(BLOB *b);
 extern USHORT g_lannum;
 extern UCHAR  g_mymac[6];
 extern UCHAR  g_cfgmac;
+extern UCHAR  g_msi, g_msi_irq, g_nomsi, g_norm;
+extern USHORT g_psd_attach_rc, g_msi_stage;
+extern long   g_msi_rc;
+extern ULONG  g_psd_tbl;
+void   msi_init(void);
+void   rm_register(void);
+void   rm_irq_register(UCHAR level, UCHAR shared);
+extern USHORT g_rm_stage;
+extern UCHAR  g_pci_pin;
+extern long   g_rm_rc, g_rm_irq_rc;
 extern UCHAR  g_mac_late;                       /* 1 = the stack bound with the placeholder MAC     */
 void   ndis_setup_16(USHORT data16_sel, USHORT off_ndis16);
 void   ndis_set_irq(UCHAR irq);
@@ -150,3 +160,5 @@ void   __cdecl dd_hook_c(void);
 #include "wlan.h"
 
 #endif
+
+extern USHORT g_msi_sirq, g_irq_calls, g_msi_ar;

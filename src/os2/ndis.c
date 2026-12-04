@@ -565,6 +565,16 @@ static void pi_line(char *l)
          g_maxnss = (UCHAR)(*v == '1' ? 1 : 2);
          return;
       }
+      if (eqn(k, (USHORT)(e - k), "rm")) {
+         for (v = p + 1; *v && (*v < '0' || *v > '9'); v++) ;
+         g_norm = (UCHAR)(*v == '0' ? 1 : 0);
+         return;
+      }
+      if (eqn(k, (USHORT)(e - k), "msi")) {
+         for (v = p + 1; *v && (*v < '0' || *v > '9'); v++) ;
+         g_nomsi = (UCHAR)(*v == '0' ? 1 : 0);
+         return;
+      }
       if (eqn(k, (USHORT)(e - k), "band")) {
          for (v = p + 1; *v == ' ' || *v == '\t' || *v == '"'; v++) ;
          g_bandmode = (UCHAR)(*v == '5' ? 5 : (*v == '2' ? 2 : 0));

@@ -163,6 +163,9 @@ extern void   __cdecl dd_iodelay(USHORT us);
 extern void   __cdecl dd_speaker(USHORT on);
 
 extern USHORT __cdecl dd_irq_offset(void);
+extern ULONG  __cdecl dd_psd_call(void);
+extern ULONG  __cdecl dd_rm16_far(void);
+extern ULONG  __cdecl dd_rm_call(ULONG fn, const void *args, ULONG nbytes);
 extern USHORT __cdecl dd_ctxhook_offset(void);
 extern USHORT __cdecl dd_dh_alloc_ctxhook(USHORT handler, ULONG *handle);
 extern USHORT __cdecl dd_dh_arm_ctxhook(ULONG data, ULONG handle);

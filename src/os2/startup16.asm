@@ -60,6 +60,8 @@ CODE32 segment
         extrn IRQ32_              : far
         extrn CTXHOOK32_          : far
         extrn thunk1632_devhelp   : far
+        extrn thunk1632_psd       : far
+        extrn thunk1632_rm        : far
 CODE32 ends
 
 ; External 16-bit helpers in ndis16.asm and end16.asm
@@ -128,6 +130,29 @@ init16_gdt_sels dw 16 dup (0)           ; 16:16 scratch array for AllocGDTSelect
 init16_pbuf     db 256 dup (0)          ; PROTOCOL.INI read chunk
 init16_mbuf     db 1024 dup (0)         ; boot banner output buffer
 
+; ACPI.PSD IDC (ACPICA$): attach record filled by DevHlp AttachDD (ofs/cs real, ofs/cs prot, ds real, ds prot),
+; and the fixed request packet that returns the PSD function-table pointer at offset 13h.
+        public psd_name
+psd_name        db 'ACPICA$', 0
+        public psd_att
+        public psd_pkt
+psd_pkt         db 1Dh, 0, 10h, 0, 0, 0, 0, 0
+                db 0, 0, 0, 0, 0, 88h, 9Fh, 0
+                db 0, 0, 0
+psd_res         db 10 dup (0)
+; Resource Manager (RESMGR$) IDC record and a scratch block for the RM structures (all RM pointers are 16:16 into DATA16)
+        public rm_name
+rm_name         db 'RESMGR$', 0
+        public rm_sv_ds
+rm_sv_ds        dw 0
+        public rm_sv_es
+rm_sv_es        dw 0
+        public rm_blk
+rm_blk          db 256 dup (0)             ; RM structures (flat-accessible from the 32-bit code, 16:16 pointers for the RM)
+        public rm_att
+rm_att          dw 6 dup (0)               ; rm_blk + 256: RESMGR$ IDC record (filled by the driver-chain walk in pci.c)
+        public psd_att
+psd_att         dw 6 dup (0)               ; rm_blk + 268: ACPICA$ IDC record
 szHelpName      db 'RTWHLP$', 0
 szProtoIni      db '\IBMCOM\PROTOCOL.INI', 0
 
@@ -428,6 +453,75 @@ ctxhook_entry_16 proc far
         leave
         retf
 ctxhook_entry_16 endp
+
+; ---- ACPI.PSD IDC call (entered via far jmp from CODE32:PsdCall, stack already thunked to 16-bit) ----
+; Returns EAX = function-table pointer written by the PSD at psd_pkt+13h (0 = no PSD / failure).
+        align 2
+        public psd_idc_16
+psd_idc_16 proc far
+        push    ds
+        push    es
+        pushad
+        mov     ax, DATA16
+        mov     ds, ax
+        mov     es, ax
+        xor     eax, eax
+        mov     dword ptr psd_res, eax
+        cmp     dword ptr psd_att + 4, eax
+        je      short @@pi_done
+        push    dword ptr psd_att + 4        ; PSD IDC entry (off:cs)
+        mov     bp, sp
+        mov     ax, word ptr psd_att + 0Ah   ; PSD data selector
+        push    es
+        mov     bx, offset DATA16:psd_pkt
+        push    bx
+        mov     ds, ax
+        call    dword ptr ss:[bp]
+        add     sp, 8
+        mov     ax, DATA16
+        mov     ds, ax
+        mov     es, ax
+@@pi_done:
+        mov     eax, dword ptr psd_res
+        mov     bp, sp
+        mov     dword ptr ss:[bp + 28], eax  ; into the saved EAX slot of PUSHAD
+        popad
+        pop     es
+        pop     ds
+        jmp     far ptr FLAT:thunk1632_psd
+psd_idc_16 endp
+
+; ---- Resource Manager IDC call (entered via far jmp from CODE32:RmCallT) ---------------------------------------
+; AX = RM function number; SP points at the C-style argument block. Reproduces the call frame the OS/2 RM entry expects
+; (the same sequence Drv32's CallRM uses). Returns EAX = RM return code (AX zero-extended).
+        align 2
+        public rm_idc_16
+rm_idc_16 proc far
+        mov     bx, es                          ; keep the caller's (flat) DS/ES: the stack thunk back needs them
+        mov     cx, DATA16
+        mov     es, cx
+        mov     es:rm_sv_es, bx
+        mov     bx, ds
+        mov     es:rm_sv_ds, bx
+        mov     ds, cx
+        push    cs
+        push    offset CODE16:@@rm_ret
+        enter   0, 0
+        sub     sp, 4
+        enter   0, 0
+        push    ax
+        call    dword ptr rm_att + 4
+@@rm_ret:
+        mov     cx, DATA16
+        mov     ds, cx
+        mov     bx, rm_sv_es
+        mov     cx, rm_sv_ds
+        mov     es, bx
+        mov     ds, cx
+        movzx   eax, ax
+        jmp     far ptr FLAT:thunk1632_rm
+rm_idc_16 endp
+
 
 ; ---- DevHlp 32->16 trampoline ------------------------------------------------------------
 ; Entered via far jmp from CODE32:DevHlp with stack already thunked to 16-bit.

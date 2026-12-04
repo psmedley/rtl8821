@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.14 "dev" (2026-12-04)
+
+* MSI through ACPI.PSD and Resource Manager registration, from the iwlwifi driver (`msi-rm.diff`): the card gets a
+  message-signalled interrupt vector of its own (no sharing of the legacy line with other devices, no spurious
+  interrupts for ours), installed through the same `SetIRQ` path; a refused allocation falls back to the legacy line.
+  The driver and adapter are registered with RESMGR$ (name `RTL8821.OS2`). PROTOCOL.INI `MSI = 0` and `RM = 0` turn them
+  off. Status: `MSI=<on>/<vector>/stage/attach/rc/...`, `RM=stage/...`, `PIN=` on the `IRQS` line.
+* Not tested on hardware. The legacy interrupt line and pin are read once at INIT and kept in the driver, because the PSD
+  clears the PCI interrupt line register.
+
 ## 0.0.13 "dev" (2026-12-04)
 
 Dave McKenna, 0.0.12 with `netstat`: no packet loss anywhere (TCP out-of-order 0.02%, no retransmissions, no interface or

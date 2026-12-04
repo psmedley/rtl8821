@@ -1,0 +1,7 @@
+
+   ; Optional: message-signalled interrupts (MSI) through ACPI.PSD, 0 or 1 (default 1). With MSI the card has an interrupt
+   ; vector of its own instead of sharing a legacy line; if the allocation fails the driver falls back to the legacy line.
+   ; MSI = 0
+
+   ; Optional: register the driver and adapter with the Resource Manager (RESMGR$), 0 or 1 (default 1).
+   ; RM = 0
