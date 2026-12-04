@@ -209,6 +209,14 @@ ULONG         g_lat_sum, g_busy_tot, g_busy_win, g_win_t;
 USHORT        g_busy_max, g_in_hook;
 static ULONG  g_irq_t;
 
+/* Microsecond timing with the processor's time-stamp counter (low 32 bits: intervals up to about a second). */
+extern ULONG rdtsc_lo(void);
+#pragma aux rdtsc_lo = "rdtsc" value [eax] modify [edx];
+ULONG         g_tpms;                                      /* time-stamp counter ticks per millisecond (0 = not measured yet) */
+ULONG         g_hk_d_sum, g_hk_d_max, g_hk_b_sum, g_hk_b_max;   /* IRQ to hook delay, hook run time: ticks (sums in units of 256) */
+USHORT        g_hk_tn;
+static ULONG  g_irq_tsc, g_irq_pend, g_cal_tsc, g_cal_ms;
+
 int hook_init(void)
 {
    USHORT rc;
@@ -234,7 +242,7 @@ void hook_arm(void)
 void __cdecl dd_hook_c(void)
 {
    USHORT d = (USHORT)(dd_ms() - g_irq_t);
-   ULONG  t0, t1;
+   ULONG  t0, t1, k0, k1, tn;
 
    if (d < 1000) {
       if (d > g_lat_max) g_lat_max = d;
@@ -243,11 +251,30 @@ void __cdecl dd_hook_c(void)
    }
    g_hook_runs++;
    t0 = dd_ms();
+   k0 = rdtsc_lo();
+   if (g_irq_pend) {                                       /* delay from the first interrupt since the last run */
+      tn = k0 - g_irq_tsc;
+      if (tn > g_hk_d_max) g_hk_d_max = tn;
+      g_hk_d_sum += tn >> 8;
+      g_irq_pend = 0;
+      g_hk_tn++;
+   }
+   if (g_cal_ms == 0 || (long)(t0 - g_cal_ms) > 1000L) {   /* ticks per ms, from two hook runs 200 ms to 1 s apart */
+      g_cal_ms = t0;
+      g_cal_tsc = k0;
+   } else if ((long)(t0 - g_cal_ms) >= 200L) {
+      g_tpms = (k0 - g_cal_tsc) / (t0 - g_cal_ms);
+      g_cal_ms = t0;
+      g_cal_tsc = k0;
+   }
    g_in_hook = 1;
    hw_hook();
    g_in_hook = 0;
    ndis_hook_deliver();
    t1 = dd_ms();
+   k1 = rdtsc_lo() - k0;
+   if (k1 > g_hk_b_max) g_hk_b_max = k1;
+   g_hk_b_sum += k1 >> 8;
    g_busy_tot += t1 - t0;
    g_busy_win += t1 - t0;
    if ((long)(t1 - g_win_t) >= 1000L) {
@@ -267,6 +294,10 @@ USHORT __cdecl dd_irq_c(void)
    }
    g_irq_count++;
    g_irq_t = dd_ms();
+   if (!g_irq_pend) {
+      g_irq_tsc = rdtsc_lo();
+      g_irq_pend = 1;
+   }
    dd_dh_eoi(g_pci_irq);
    hook_arm();
    return 1;

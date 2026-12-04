@@ -9,7 +9,7 @@
 
 #define DRV_NAME        "RTL8821"
 #define DRV_CHIP        "Realtek RTL8821AE / RTL8821CE"
-#define DRV_VERSION     "0.0.12"
+#define DRV_VERSION     "0.0.13"
 #define DRV_BUILD       "mixed16/32"
 #define DRV_NIF         "RTL8821_NIF"
 #define DRV_NIF_LC      "rtl8821_nif"

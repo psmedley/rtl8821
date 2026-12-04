@@ -261,6 +261,8 @@ static void ph(ULONG v, USHORT digits)
 }
 static void nl(void) { ps("\r\n"); }
 
+extern ULONG  g_tpms, g_hk_d_sum, g_hk_d_max, g_hk_b_sum, g_hk_b_max;
+extern USHORT g_hk_tn;
 extern USHORT g_ind_drop_busy, g_ind_drop_off, g_ind_tmo, g_ind_reent, g_q_hi, g_hook_n, g_hook_max;
 extern USHORT g_hook_runs, g_lat_max, g_lat_n, g_busy_max;
 extern ULONG  g_lat_sum, g_busy_tot;
@@ -321,6 +323,15 @@ static void build_status(void)
    ps("DATA rx="); ph(g_rx_data, 4); ps(" ndis="); ph(g_rx_ndis, 4); ps(" eapol="); ph(g_rx_eapol, 4);
    ps(" nobuf="); ph(g_rx_nobuf, 4); ps(" drop="); for (i = 0; i < 8; i++) { ph(g_rx_drop[i], 4); ps(i < 7 ? "," : ""); }
    ps(" 8023 rx="); ph(g_rx_8023, 4); ps(" 8023 tx="); ph(g_tx_8023, 4); ps(" tx="); ph(g_tx_data, 4); ps(" txbusy="); ph(g_tx_busy, 4); ps(" EAPOLQ="); ph(sta_eapol_count(), 2); nl();
+   {
+      ULONG tpu = u32_div(g_tpms, 1000);                  /* ticks per microsecond                              */
+
+      if (tpu == 0) tpu = 1;
+      ps("LATUS (microseconds, first interrupt to hook run / hook run time) delay avg="); ph(g_hk_tn ? u32_div(u32_div(g_hk_d_sum, g_hk_tn) << 8, tpu) : 0, 6);
+      ps(" max="); ph(u32_div(g_hk_d_max, tpu), 6);
+      ps(" run avg="); ph(g_hook_runs ? u32_div(u32_div(g_hk_b_sum, g_hook_runs) << 8, tpu) : 0, 6);
+      ps(" max="); ph(u32_div(g_hk_b_max, tpu), 6); ps(" ticks/ms="); ph(g_tpms, 8); nl();
+   }
    ps("NDISIND dropped(busy,off)="); ph(g_ind_drop_busy, 4); ps(","); ph(g_ind_drop_off, 4); ps(" timeouts="); ph(g_ind_tmo, 4);
    ps(" reentered="); ph(g_ind_reent, 4); ps(" queue-high="); ph(g_q_hi, 2); ps(" hook-runs="); ph(g_hook_n, 4); ps(" hook-max="); ph(g_hook_max, 4); nl();
    ps("NDIS reg="); ph(ndis_state(8), 1); ps(" status="); ph(ndis_state(0), 4); ps(" filter="); ph(ndis_state(1), 4);

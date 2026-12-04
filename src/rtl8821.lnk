@@ -11,7 +11,7 @@ system os2v2 physdevice
 name RTL8821.OS2
 option quiet,map=RTL8821.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
 option modname='RTL8821'
-option description '@#psmedley:0.0.12#@##1## 03 Dec 2026 18:00:00     ARCAOS-DEV::en:US:2:::@@Realtek RTL8821AE/CE (mixed 16/32) PCIe WiFi driver for OS/2 and ArcaOS'
+option description '@#psmedley:0.0.13#@##1## 04 Dec 2026 18:00:00     ARCAOS-DEV::en:US:2:::@@Realtek RTL8821AE/CE (mixed 16/32) PCIe WiFi driver for OS/2 and ArcaOS'
 segment class 'DATA16' shared
 segment class 'DATA'   shared
 segment class 'CONST'  shared

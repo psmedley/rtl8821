@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.13 "dev" (2026-12-04)
+
+Dave McKenna, 0.0.12 with `netstat`: no packet loss anywhere (TCP out-of-order 0.02%, no retransmissions, no interface or
+NDIS drops; the 207 frames between the radio and NDIS are the access point's duplicates). The access point sends about
+10 frames (15 KB) per aggregate, one every 2.8 ms, with the air busy about 18% of the time. Where those 2.8 ms go is
+unknown, so:
+
+* New status line `LATUS`: the time from the first interrupt to the context hook run, and the hook run time, in
+  microseconds (average and longest), measured with the processor's time-stamp counter (`ticks/ms` is its calibration,
+  from two hook runs 200 ms to 1 s apart). The old `LAT` line counts whole milliseconds.
+
 ## 0.0.12 "dev" (2026-12-03)
 
 Mixed 16/32-bit build (RTL8821.OS2), Dave McKenna: 5 GHz 5.34 MB/s, 2.4 GHz 2.61 MB/s.
