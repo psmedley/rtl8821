@@ -32,9 +32,12 @@ Built as a mixed 16/32-bit LX `PHYSDEVICE` driver (following the `exp/mixed-16-3
 * Receive aggregation (A-MPDU): the chip answers with block acks, `wlan/sta.c` puts frames back in order (up to 4 concurrent sessions).
 * Transmit rates from the signal strength (the 8821AU ladder: OFDM up to 36 Mbit/s, CCK at the edge of 2.4 GHz), handshake / ARP / DHCP frames at 1 Mbit/s (6 Mbit/s on 5 GHz); receiver gain follows the signal.
 * Beacon loss (10 s) is reported to the station, which leaves; the supplicant or the monitor rejoins.
+* Interrupts: MSI when the ACPI PSD driver offers it (shows on its own IRQ in the hardware manager), otherwise the legacy line; the driver registers with the Resource Manager. `MSI = 0` / `RM = 0` in `PROTOCOL.INI` turn these off.
 * RTL8821CE: the antenna and the radio grant are given to WiFi (coexistence "WiFi only"); the firmware calibrates (IQK) before each association.
 
 Band: a 5 GHz access point of the wanted SSID is preferred when its signal is good (-65 dBm or better), with a fall back to 2.4 GHz if joining it fails; `BAND = 5` or `BAND = 2.4` in `[RTL8821_NIF]` in `PROTOCOL.INI` restricts the choice (see `install/PROTOCOL.INI.example`).
+
+Measured: 5.2 MB/s download on 5 GHz (VHT80) on an RTL8821CE, equal to Windows on the same laptop; about 2.6-2.8 MB/s on 20 MHz 2.4 GHz.
 
 Not done: 40 / 80 MHz on the RTL8821AE, transmit at HT / VHT rates and transmit aggregation, power save, Bluetooth (both chips are WiFi + Bluetooth combos; the Bluetooth half is not used), WEP / TKIP / WPA3, the RTL8812AE (2x2) and the RTL8822 family; for the RTL8821CE also the per-rate transmit power table, the regulatory power limits and thermal power tracking (the eFuse base power is used, as in the RTL8821AU / AE drivers).
 
@@ -91,7 +94,8 @@ RTL8821CE (details in docs/RTL8821CE.md):
 | `FW ver= sub= h2cfmt= FWERR= MCUFW= FWDBG7= H2CBUSY= H2CSEQ=` | firmware header, where a download failed, `REG_MCUFW_CTRL` (`xxxxC078` = running), `REG_FW_DBG7` |
 | `EFUSE ok= rfe= pkg1= btg= tables= xtal= board= bt= swing= thermal= ant=` | eFuse fields, the register-table variant in use, whether the antenna switch was set |
 | `PHY ch= width= band= igi= txp cck/ofdm/ht= IQK ...` | channel, width, receiver gain, transmit power indexes, IQK counters |
-| `REGS`, `TRX`, `RX`, `RXRATE`, `TX` | live registers (ring indexes included), ring positions, rate histogram and counters |
+| `REGS`, `TRX`, `RX`, `RXRATE`, `TX` | live registers (ring indexes included), ring positions, receive rate histogram (CCK / OFDM / HT MCS / VHT) and bandwidth counts (20/40/80), FIFO overflows, counters |
+| `LATUS`, `NDISIND`, `DMAPOOL` | driver latency (average / maximum, microseconds), frames indicated to NDIS, DMA pool use (also on the AE) |
 
 ## Debug commands
 

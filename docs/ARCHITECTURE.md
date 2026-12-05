@@ -100,7 +100,7 @@ driver does (`rtl8821au/src/rtl_rx.c` in [OS2World/DRV-NET-RTLUSBWifi](https://g
 | 8 | firmware download (4 KB pages to 0x1000, checksum report, `MCUFWDL_RDY`, 8051 reset, `WINTINI_RDY`) |
 | 9 | MAC table, BB + AGC tables, crystal capacitor |
 | 10 | RF table, `hw_configure` (response rates, retry limits, A-MPDU, beacon control, receive filters, multicast) |
-| 11 | 2.4 GHz band, channel 1, 20 MHz, LC calibration |
+| 11 | 2.4 GHz band, channel 1 (20 MHz at start-up; the RTL8821CE back end widens to 40/80 MHz after association), LC calibration |
 | 12 | CAM cleared, MAC address, link type station, TX unpaused, RX / PCIe DMA released, MAC TX / RX on |
 | 64 | interrupts on: **READY** |
 

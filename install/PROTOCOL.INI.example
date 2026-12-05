@@ -35,5 +35,9 @@
    ; Set 20 if a link with a 40 / 80 MHz access point is unstable.
    ; MAXWIDTH = 20
 
+   ; Optional: 0 turns off MSI (legacy IRQ is used) or Resource Manager registration (default 1 for both).
+   ; MSI = 0
+   ; RM = 0
+
    ; Both adapters are one-stream stations in this driver: STREAMS, AGGTX, RATEADAPT and POWERSAVE
    ; (options of the iwlwifi driver this one shares its OS/2 layer with) are read but change nothing here.

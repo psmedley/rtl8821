@@ -50,7 +50,7 @@ ladder, receiver gain, beacon supervision) is the RTL8821AE back end's; every ch
 
 ## 4. Memory
 
-DMA memory from `os2/mem.c` (flat 32-bit `KernVMAlloc` chunks): RX ring (32 x 8 bytes) and 32 buffers of 4 KB; BE ring
+DMA memory from `os2/mem.c` (flat 32-bit `KernVMAlloc` chunks): RX ring (64 x 8 bytes) and 64 buffers of 4 KB; BE ring
 32 entries, management 8, H2C 8, each entry with its own buffer (48-byte descriptor + frame: 1648 / 560 / 80 bytes);
 the beacon queue's one entry with a 4144-byte buffer (it carries the firmware pieces); one two-entry ring for the
 queues that are not used (BK, VI, VO, HI0). About 200 KB. The firmware file is kept in `g_fwblob` (os2/mem.c). In the
